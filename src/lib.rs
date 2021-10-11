@@ -1,0 +1,451 @@
+
+use pest::iterators::Pair;
+use pest_derive::Parser;
+use pest::Parser;
+
+use std::marker::PhantomData;
+use std::iter::FromIterator;
+
+#[derive(Parser)]
+#[grammar = "parser/dot.pest"]
+pub struct DotParser;
+
+#[derive(Debug)]
+/// This structure is an AST for the DOT graph language.  The generic `A`
+/// denotes the type of attributes. By default (and when parsing), it is 
+/// `(&'a str, &'a str)`, i.e. two strings, one for the key and one for the
+/// value of the attribute. The library provides functions to map from one type
+/// to an other.
+pub struct Graph<'a, A = (&'a str, &'a str)> {
+    pub strict: bool,
+    pub is_digraph: bool,
+    pub name: Option<&'a str>,
+    pub stmts: StmtList<'a, A>,
+}
+
+impl<'a> Graph<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inner = p.into_inner();
+        let mut strict = false;
+        let mut name = None;
+        let mut pair = inner.next().unwrap();
+        if let Rule::strict = pair.as_rule() {
+            strict = true;
+            pair = inner.next().unwrap();
+        }
+        let is_digraph = match pair.as_rule() {
+            Rule::digraph => true,
+            Rule::graph => false,
+            _ => return Err(()),
+        };
+        pair = inner.next().unwrap();
+        if let Rule::ident = pair.as_rule() {
+            name = Some(pair.as_str());
+            pair = inner.next().unwrap();
+        }
+        let stmts = StmtList::parse(pair).unwrap();
+        Ok(Graph { strict, is_digraph, name, stmts })
+    }
+
+    pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
+        DotParser::parse(Rule::dotgraph, file)
+            .map(|mut p| Graph::parse(p.next().unwrap()).unwrap())
+    }
+}
+
+impl<'a, A> Graph<'a, A> {
+    /// Filter and map attributes. The main intended usage of this function is
+    /// to convert attributes as `&'a str` into an enum, e.g.
+    /// to convert `["label"="whatever", "color"="foo"]` into 
+    /// `[Attr::Label(whatever), Attr::Color(foo)]`.
+    ///
+    /// To take into account non-standard attributes, the `Attr` enum has to be
+    /// provided by the user.
+    pub fn filter_map<F, B>(self, f: &F) -> Graph<'a, B> 
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        let new_stmts: StmtList<'a, B> = self.stmts
+            .into_iter()
+            .map(|stmt| stmt.filter_map_attr(f))
+            .collect();
+        Graph {
+            strict: self.strict,
+            is_digraph: self.is_digraph,
+            name: self.name,
+            stmts: new_stmts
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct StmtList<'a, A = (&'a str, &'a str)> {
+    pub stmts: Vec<Stmt<'a, A>>
+}
+
+impl<'a> StmtList<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut stmts = Vec::new();
+        let mut inner = p.into_inner();
+        match inner.next() {
+            None => {},
+            Some(stmt) => {
+                let tail = inner.next().unwrap();
+                let mut tail = StmtList::parse(tail).unwrap();
+                let stmt = Stmt::parse(stmt).unwrap();
+                stmts.push(stmt);
+                stmts.append(&mut tail.stmts);
+            }
+        }
+        Ok(StmtList{ stmts })
+    }
+}
+
+impl<'a, A> IntoIterator for StmtList<'a, A> {
+    type Item = Stmt<'a, A>;
+    type IntoIter = std::vec::IntoIter<Self::Item>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.stmts.into_iter()
+    }
+}
+
+impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
+    type Item = &'b Stmt<'a, A>;
+    type IntoIter = std::slice::Iter<'b, Stmt<'a, A>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.stmts.iter()
+    }
+}
+
+impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> 
+where
+{
+    fn from_iter<T>(iter: T) -> Self
+    where 
+        T: IntoIterator<Item=Stmt<'a, A>>, 
+    {
+        Self {
+            stmts: iter.into_iter().collect()
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Stmt<'a, A= (&'a str, &'a str)> {
+    NodeStmt(NodeStmt<'a, A>),
+    EdgeStmt(EdgeStmt<'a, A>),
+    AttrStmt(AttrStmt<'a, A>),
+    IDEq(&'a str, &'a str), 
+}
+
+impl<'a> Stmt<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let inner = p.into_inner().next().unwrap();
+        match inner.as_rule() {
+            Rule::node_stmt => NodeStmt::parse(inner).map(|p| Stmt::NodeStmt(p)),
+            Rule::edge_stmt => EdgeStmt::parse(inner).map(|p| Stmt::EdgeStmt(p)),
+            Rule::attr_stmt => AttrStmt::parse(inner).map(|p| Stmt::AttrStmt(p)),
+            Rule::id_eq => {
+                let mut inners = inner.into_inner();
+                let id1 = inners.next().unwrap().as_str();
+                let id2 =  inners.next().unwrap().as_str();
+                Ok(Stmt::IDEq(id1, id2))
+            }
+            other => {
+                println!("{:#?}", other);
+                Err(())
+            }
+        }
+    }
+}
+
+impl<'a, A> Stmt<'a, A> {
+    pub fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+        match self {
+            Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
+            Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
+            Stmt::AttrStmt(attr) => Stmt::AttrStmt(attr.filter_map_attr(f)),
+            Stmt::IDEq(a, b) => Stmt::IDEq(a, b),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
+    Graph(AttrList<'a, A>),
+    Node(AttrList<'a, A>),
+    Edge(AttrList<'a, A>),
+}
+
+impl<'a> AttrStmt<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let kind = inners.next().unwrap().as_rule();
+        let attr = AttrList::parse(inners.next().unwrap()).unwrap();
+        match kind {
+            Rule::graph => Ok(AttrStmt::Graph(attr)),
+            Rule::node => Ok(AttrStmt::Node(attr)),
+            Rule::edge => Ok(AttrStmt::Edge(attr)),
+            _ => Err(()),
+        }
+    }
+}
+
+impl<'a, A> AttrStmt<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrStmt<'a, B> {
+        match self {
+            AttrStmt::Graph(attr) => AttrStmt::Graph(attr.filter_map_attr(f)),
+            AttrStmt::Node(attr) => AttrStmt::Node(attr.filter_map_attr(f)),
+            AttrStmt::Edge(attr) => AttrStmt::Edge(attr.filter_map_attr(f)),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct AttrList<'a, A = (&'a str, &'a str)> {
+    pub elems: Vec<AList<'a, A>>
+}
+
+impl<'a> AttrList<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut v: Vec<AList<'a>> = Vec::new();
+        let mut inners = p.into_inner();
+        let alist = AList::parse(inners.next().unwrap()).unwrap();
+        let mut tail = inners.next().map(|p|
+            AttrList::parse(p).map(|alist| alist.elems).unwrap_or(Vec::new())
+            ).unwrap_or(Vec::new());
+        v.push(alist);
+        v.append(&mut tail);
+    
+        Ok(AttrList {
+            elems: v
+        })
+    }
+}
+
+impl<'a, A> AttrList<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrList<'a, B> {
+        AttrList {
+            elems: self.into_iter()
+                .map(|alist| alist.filter_map_attr(f))
+                .collect()
+        }
+    }
+}
+
+impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A> 
+{
+    fn from_iter<T>(iter: T) -> Self
+    where 
+        T: IntoIterator<Item=AList<'a, A>>, 
+    {
+            Self {
+                elems: iter.into_iter().map(|u| u.into_iter().collect()).collect(),
+            }
+    }
+}
+
+impl<'a, A> IntoIterator for AttrList<'a, A> {
+    type Item = AList<'a, A>;
+    type IntoIter = std::vec::IntoIter<Self::Item>;
+    
+    fn into_iter(self) -> Self::IntoIter {
+        self.elems.into_iter()
+    }
+}
+
+#[derive(Debug)]
+pub struct AList<'a, A = (&'a str, &'a str)> {
+    pub elems: Vec<A>,
+    _p: PhantomData<&'a ()>,
+}
+
+impl<'a> AList<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut v = Vec::new();
+        let mut inners = p.into_inner();
+        let id1 = inners.next().unwrap().as_str();
+        let id2 =  inners.next().unwrap().as_str();
+        let mut tail = inners.next().map(|p|
+            AList::parse(p).map(|alist| alist.elems).unwrap_or(Vec::new())
+            ).unwrap_or(Vec::new());
+        v.push((id1, id2));
+        v.append(&mut tail);
+    
+        Ok(AList {
+            elems: v,
+            _p: PhantomData,
+        })
+    }
+}
+
+impl<'a, A> AList<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
+        AList {
+            elems: self.into_iter()
+                .filter_map(f)
+                .collect(),
+            _p: PhantomData,
+        }
+    }
+}
+
+impl<'a, A> FromIterator<A> for AList<'a, A> {
+    fn from_iter<T>(iter: T) -> Self
+        where T: IntoIterator<Item=A> {
+            Self {
+                elems: iter.into_iter().collect(),
+                _p: PhantomData
+            }
+    }
+}
+
+impl<'a, A> IntoIterator for AList<'a, A> {
+    type Item = A;
+    type IntoIter = std::vec::IntoIter<Self::Item>;
+    
+    fn into_iter(self) -> Self::IntoIter {
+        self.elems.into_iter()
+    }
+}
+
+#[derive(Debug)]
+pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
+    pub node: NodeID<'a>,
+    pub next: EdgeRHS<'a>,
+    pub attr: Option<AttrList<'a, A>>,
+}
+
+impl<'a> EdgeStmt<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
+        let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
+        Ok(EdgeStmt { node, next, attr })
+    }
+}
+
+impl<'a, A> EdgeStmt<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+        EdgeStmt {
+            node: self.node,
+            next: self.next,
+            attr: self.attr
+                .map(|a| a.filter_map_attr(f)),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct EdgeRHS<'a> {
+    pub node: NodeID<'a>,
+    pub next: Option<Box<EdgeRHS<'a>>>,
+}
+
+impl<'a> EdgeRHS<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
+        Ok(EdgeRHS { node, next })
+    }
+}
+
+#[derive(Debug)]
+pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
+    pub node: NodeID<'a>,
+    pub attr: Option<AttrList<'a, A>>,
+}
+
+impl<'a> NodeStmt<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let attr= inners.next().map(|p| AttrList::parse(p).unwrap());
+        Ok(NodeStmt{ node, attr })
+    }
+}
+
+impl<'a, A> NodeStmt<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> NodeStmt<'a, B> {
+        NodeStmt {
+            node: self.node,
+            attr: self.attr
+                .map(|a| a.filter_map_attr(f)),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct NodeID<'a> {
+    pub id: &'a str,
+    pub port: Option<Port<'a>>,
+}
+
+impl<'a> NodeID<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let id = inners.next().unwrap().as_str();
+        let port = inners.next().map(|p| Port::parse(p).unwrap());
+        Ok(NodeID { id, port })
+    }
+}
+
+#[derive(Debug)]
+pub enum Port<'a> {
+    ID(&'a str, Option<CompassPt>),
+    Compass(CompassPt),
+}
+
+impl<'a> Port<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let inner = inners.next().unwrap();
+        match inner.as_rule() {
+            Rule::compass_pt => Ok(Port::Compass(CompassPt::parse(inner).unwrap())),
+            Rule::ident => {
+                let comp_pair = inners.next();
+                let opt_comp = comp_pair.map(|p| CompassPt::parse(p).unwrap());
+                Ok(Port::ID(inner.as_str(), opt_comp))
+                        }
+            _ => Err(())
+        }
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Eq, PartialEq, Debug)]
+pub enum CompassPt {
+    N,
+    NE,
+    E, 
+    SE, 
+    S,
+    SW,
+    W,
+    NW,
+    C,
+    Underscore,
+}
+
+impl CompassPt {
+    fn parse(p: Pair<Rule>) -> Result<Self, ()> {
+       match p.into_inner().next().unwrap().as_rule() {
+           Rule::n => Ok(CompassPt::N),
+           Rule::ne => Ok(CompassPt::NE),
+           Rule::e => Ok(CompassPt::E),
+           Rule::se => Ok(CompassPt::SE),
+           Rule::s => Ok(CompassPt::S),
+           Rule::sw => Ok(CompassPt::SW),
+           Rule::w => Ok(CompassPt::W),
+           Rule::nw => Ok(CompassPt::NW),
+           Rule::c => Ok(CompassPt::C),
+           Rule::underscore => Ok(CompassPt::Underscore),
+           _ => Err(()),
+       }
+    }
+}
+
