@@ -1,9 +1,9 @@
 
-not_quote = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "<" | ">" }
-not_lt_gt = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "\"" } 
+not_quote = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "<" | ">" | "(" | ")" }
+not_lt_gt = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "\"" | "(" | ")" }
 
 ident1 = _{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
-numeral = _{ "-"? ~ ( ("." ~ ASCII_DIGIT+) | ( ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT*)? ) ) } 
+numeral = _{ "-"? ~ ( ("." ~ ASCII_DIGIT+) | ( ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT*)? ) ) }
 quote = _{ "\"" ~ ( ("\\\"") | not_quote)+ ~ "\"" }
 html = _{ "<" ~ not_lt_gt+ ~ ">" }
 
@@ -26,7 +26,7 @@ node_id = { ident ~ ( port )? }
 
 port = {
 	 ":" ~ compass_pt
-	| ":" ~ ident ~ ( ":" ~ compass_pt)? 
+	| ":" ~ ident ~ ( ":" ~ compass_pt)?
 	}
 
 edgeop = _{ "--" | "->" }

@@ -1,3 +1,8 @@
+//! This crate is a parser for [DOT/Graphviz](https://www.graphviz.org) files.
+//! The parser strictly sticks to the grammar specified
+//! [here](https://www.graphviz.org/doc/info/lang.html). The main structure is
+//! `Graph`, which can be built from a DOT file. The fields (and subfields) of
+//! the structure coincide with rules of the grammar.
 
 use pest::iterators::Pair;
 use pest_derive::Parser;
@@ -10,9 +15,9 @@ use std::iter::FromIterator;
 #[grammar = "parser/dot.pest"]
 pub struct DotParser;
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
-/// denotes the type of attributes. By default (and when parsing), it is 
+/// denotes the type of attributes. By default (and when parsing), it is
 /// `(&'a str, &'a str)`, i.e. two strings, one for the key and one for the
 /// value of the attribute. The library provides functions to map from one type
 /// to an other.
@@ -56,18 +61,18 @@ impl<'a> Graph<'a> {
 impl<'a, A> Graph<'a, A> {
     /// Filter and map attributes. The main intended usage of this function is
     /// to convert attributes as `&'a str` into an enum, e.g.
-    /// to convert `["label"="whatever", "color"="foo"]` into 
+    /// to convert `["label"="whatever", "color"="foo"]` into
     /// `[Attr::Label(whatever), Attr::Color(foo)]`.
     ///
     /// To take into account non-standard attributes, the `Attr` enum has to be
     /// provided by the user.
-    pub fn filter_map<F, B>(self, f: &F) -> Graph<'a, B> 
+    pub fn filter_map<F, B>(self, f: F) -> Graph<'a, B>
     where
         F: Fn(A) -> Option<B>,
     {
         let new_stmts: StmtList<'a, B> = self.stmts
             .into_iter()
-            .map(|stmt| stmt.filter_map_attr(f))
+            .map(|stmt| stmt.filter_map_attr(&f))
             .collect();
         Graph {
             strict: self.strict,
@@ -78,7 +83,7 @@ impl<'a, A> Graph<'a, A> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct StmtList<'a, A = (&'a str, &'a str)> {
     pub stmts: Vec<Stmt<'a, A>>
 }
@@ -119,12 +124,12 @@ impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
     }
 }
 
-impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> 
+impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A>
 where
 {
     fn from_iter<T>(iter: T) -> Self
-    where 
-        T: IntoIterator<Item=Stmt<'a, A>>, 
+    where
+        T: IntoIterator<Item=Stmt<'a, A>>,
     {
         Self {
             stmts: iter.into_iter().collect()
@@ -132,12 +137,12 @@ where
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Stmt<'a, A= (&'a str, &'a str)> {
     NodeStmt(NodeStmt<'a, A>),
     EdgeStmt(EdgeStmt<'a, A>),
     AttrStmt(AttrStmt<'a, A>),
-    IDEq(&'a str, &'a str), 
+    IDEq(&'a str, &'a str),
 }
 
 impl<'a> Stmt<'a> {
@@ -170,9 +175,115 @@ impl<'a, A> Stmt<'a, A> {
             Stmt::IDEq(a, b) => Stmt::IDEq(a, b),
         }
     }
+
+    /// Returns true if `self` is a `NodeStmt` variant.
+    pub fn is_node_stmt(&self) -> bool {
+        if let Stmt::NodeStmt(_) = self {
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Returns `Some(&node)` if `&self` if a `&NodeStmt(node)`, and `None`
+    /// otherwise.
+    pub fn get_node_ref(&self) -> Option<&NodeStmt<A>> {
+        if let Stmt::NodeStmt(node) = self {
+            Some(node)
+        } else {
+            None
+        }
+    }
+
+    /// Returns `Some(node)` if `self` if a `NodeStmt(node)`, and `None`
+    /// otherwise.
+    pub fn get_node(self) -> Option<NodeStmt<'a, A>> {
+        if let Stmt::NodeStmt(node) = self {
+            Some(node)
+        } else {
+            None
+        }
+    }
+
+    /// Returns true if `self` is a `EdgeStmt` variant.
+    pub fn is_edge_stmt(&self) -> bool {
+        if let Stmt::EdgeStmt(_) = self {
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Returns `Some(&edge)` if `&self` if a `&EdgeStmt(edge)`, and `None`
+    /// otherwise.
+    pub fn get_edge_ref(&self) -> Option<&EdgeStmt<A>> {
+        if let Stmt::EdgeStmt(edge) = self {
+            Some(edge)
+        } else {
+            None
+        }
+    }
+
+    /// Returns `Some(edge)` if `self` if a `EdgeStmt(edge)`, and `None`
+    /// otherwise.
+    pub fn get_edge(self) -> Option<EdgeStmt<'a, A>> {
+        if let Stmt::EdgeStmt(edge) = self {
+            Some(edge)
+        } else {
+            None
+        }
+    }
+
+    /// Returns true if `self` is a `AttrStmt` variant.
+    pub fn is_attr_stmt(&self) -> bool {
+        if let Stmt::AttrStmt(_) = self {
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Returns `Some(&attr)` if `&self` if a `&AttrStmt(attr)`, and `None`
+    /// otherwise.
+    pub fn get_attr_ref(&self) -> Option<&AttrStmt<A>> {
+        if let Stmt::AttrStmt(attr) = self {
+            Some(attr)
+        } else {
+            None
+        }
+    }
+
+    /// Returns `Some(attr)` if `self` if a `AttrStmt(attr)`, and `None`
+    /// otherwise.
+    pub fn get_attr(self) -> Option<AttrStmt<'a, A>> {
+        if let Stmt::AttrStmt(attr) = self {
+            Some(attr)
+        } else {
+            None
+        }
+    }
+
+    /// Returns true if `self` is a `IDEq` variant.
+    pub fn is_ideq_stmt(&self) -> bool {
+        if let Stmt::IDEq(..) = self {
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Returns `Some((&id1, &id2))` if `&self` if a `&IDEq(id1, id2)` and `None`
+    /// otherwise.
+    pub fn get_ideq_ref(&self) -> Option<(&str, &str)> {
+        if let Stmt::IDEq(id1, id2) = self {
+            Some((id1, id2))
+        } else {
+            None
+        }
+    }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
     Graph(AttrList<'a, A>),
     Node(AttrList<'a, A>),
@@ -203,7 +314,7 @@ impl<'a, A> AttrStmt<'a, A> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AttrList<'a, A = (&'a str, &'a str)> {
     pub elems: Vec<AList<'a, A>>
 }
@@ -218,7 +329,7 @@ impl<'a> AttrList<'a> {
             ).unwrap_or(Vec::new());
         v.push(alist);
         v.append(&mut tail);
-    
+
         Ok(AttrList {
             elems: v
         })
@@ -233,13 +344,23 @@ impl<'a, A> AttrList<'a, A> {
                 .collect()
         }
     }
+
+    /// Flatten the nested `AList`s: returns a single `AList` that contains all
+    /// attributes contained in the `AttrList`.
+    pub fn flatten(self) -> AList<'a, A> {
+        self.into_iter().flatten().collect()
+    }
+
+    pub fn flatten_ref<'b>(&'b self) -> AList<'a, &'b A> {
+        self.into_iter().flatten().collect()
+    }
 }
 
-impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A> 
+impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A>
 {
     fn from_iter<T>(iter: T) -> Self
-    where 
-        T: IntoIterator<Item=AList<'a, A>>, 
+    where
+        T: IntoIterator<Item=AList<'a, A>>,
     {
             Self {
                 elems: iter.into_iter().map(|u| u.into_iter().collect()).collect(),
@@ -250,13 +371,22 @@ impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A>
 impl<'a, A> IntoIterator for AttrList<'a, A> {
     type Item = AList<'a, A>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
-    
+
     fn into_iter(self) -> Self::IntoIter {
         self.elems.into_iter()
     }
 }
 
-#[derive(Debug)]
+impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
+    type Item = &'b AList<'a, A>;
+    type IntoIter = std::slice::Iter<'b, AList<'a, A>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        (&self.elems).into_iter()
+    }
+}
+
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AList<'a, A = (&'a str, &'a str)> {
     pub elems: Vec<A>,
     _p: PhantomData<&'a ()>,
@@ -273,7 +403,7 @@ impl<'a> AList<'a> {
             ).unwrap_or(Vec::new());
         v.push((id1, id2));
         v.append(&mut tail);
-    
+
         Ok(AList {
             elems: v,
             _p: PhantomData,
@@ -305,13 +435,22 @@ impl<'a, A> FromIterator<A> for AList<'a, A> {
 impl<'a, A> IntoIterator for AList<'a, A> {
     type Item = A;
     type IntoIter = std::vec::IntoIter<Self::Item>;
-    
+
     fn into_iter(self) -> Self::IntoIter {
         self.elems.into_iter()
     }
 }
 
-#[derive(Debug)]
+impl<'a, 'b, A> IntoIterator for &'b AList<'a, A> {
+    type Item = &'b A;
+    type IntoIter = std::slice::Iter<'b, A>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        (&self.elems).into_iter()
+    }
+}
+
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
     pub node: NodeID<'a>,
     pub next: EdgeRHS<'a>,
@@ -339,7 +478,7 @@ impl<'a, A> EdgeStmt<'a, A> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeRHS<'a> {
     pub node: NodeID<'a>,
     pub next: Option<Box<EdgeRHS<'a>>>,
@@ -354,7 +493,7 @@ impl<'a> EdgeRHS<'a> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
     pub node: NodeID<'a>,
     pub attr: Option<AttrList<'a, A>>,
@@ -377,9 +516,13 @@ impl<'a, A> NodeStmt<'a, A> {
                 .map(|a| a.filter_map_attr(f)),
         }
     }
+
+    pub fn name(&self) -> &str {
+        self.node.id
+    }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeID<'a> {
     pub id: &'a str,
     pub port: Option<Port<'a>>,
@@ -394,7 +537,7 @@ impl<'a> NodeID<'a> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Port<'a> {
     ID(&'a str, Option<CompassPt>),
     Compass(CompassPt),
@@ -417,12 +560,12 @@ impl<'a> Port<'a> {
 }
 
 #[allow(dead_code)]
-#[derive(Eq, PartialEq, Debug)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum CompassPt {
     N,
     NE,
-    E, 
-    SE, 
+    E,
+    SE,
     S,
     SW,
     W,
