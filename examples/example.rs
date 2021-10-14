@@ -22,4 +22,6 @@ fn main() {
     println!("{:#?}", a_list);
 
     println!("{:#?}", a_list.filter_map(&parse_attr));
+
+    println!("{:#?}", canonical::Graph::from(a_list));
 }
