@@ -16,6 +16,7 @@ use crate::ast::{
 /// `Graph`, but that is more friendly to work with. For instance, in a `Graph`,
 /// attributes are most often given as a list of list of `Attr`, while in a
 /// `Graph`, the lists are flatten.
+#[derive(Debug)]
 pub struct Graph<'a, A> {
     pub strict: bool,
     pub is_digraph: bool,
@@ -65,6 +66,7 @@ where
     }
 }
 
+#[derive(Debug)]
 pub struct CannonicalNode<'a, A> {
     pub id: &'a str,
     pub port: Option<Port<'a>>,
@@ -92,6 +94,7 @@ impl<'a, A> From<&NodeID<'a>> for CannonicalNode<'a, A> {
     }
 }
 
+#[derive(Debug)]
 pub struct NodeSet<'a, A> {
     set: HashMap<&'a str, CannonicalNode<'a, A>>,
 }
@@ -118,6 +121,7 @@ where
     }
 }
 
+#[derive(Debug)]
 pub struct EdgeSet<'a, A> {
     pub set: Vec<Edge<'a, A>>,
 }
@@ -136,6 +140,7 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
     }
 }
 
+#[derive(Debug)]
 pub struct Edge<'a, A> {
     pub from: &'a str,
     pub to: &'a str,
@@ -193,6 +198,7 @@ where
     }
 }
 
+#[derive(Debug)]
 pub enum AttrStmt<A> {
     Graph(A),
     Node(A),
