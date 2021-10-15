@@ -67,15 +67,15 @@ where
 }
 
 #[derive(Debug)]
-pub struct CannonicalNode<'a, A> {
+pub struct Node<'a, A> {
     pub id: &'a str,
     pub port: Option<Port<'a>>,
     pub attr: AList<'a, A>,
 }
 
-impl<'a, A> From<NodeStmt<'a, A>> for CannonicalNode<'a, A> {
+impl<'a, A> From<NodeStmt<'a, A>> for Node<'a, A> {
     fn from(stmt: NodeStmt<'a, A>) -> Self {
-        CannonicalNode {
+        Node {
             id: stmt.node.id,
             port: stmt.node.port,
             attr: stmt.attr.map(|list| list.into())
@@ -84,9 +84,9 @@ impl<'a, A> From<NodeStmt<'a, A>> for CannonicalNode<'a, A> {
     }
 }
 
-impl<'a, A> From<&NodeID<'a>> for CannonicalNode<'a, A> {
+impl<'a, A> From<&NodeID<'a>> for Node<'a, A> {
     fn from(node: &NodeID<'a>) -> Self {
-        CannonicalNode {
+        Node {
             id: node.id,
             port: node.port,
             attr: AList::empty(),
@@ -96,11 +96,11 @@ impl<'a, A> From<&NodeID<'a>> for CannonicalNode<'a, A> {
 
 #[derive(Debug)]
 pub struct NodeSet<'a, A> {
-    set: HashMap<&'a str, CannonicalNode<'a, A>>,
+    set: HashMap<&'a str, Node<'a, A>>,
 }
 
 impl<'a, A> NodeSet<'a, A> {
-    fn insert_if_absent<'b>(&'b mut self, id: &'a str, or: CannonicalNode<'a, A>)
+    fn insert_if_absent<'b>(&'b mut self, id: &'a str, or: Node<'a, A>)
     {
         // TODO: clarify what happens if id != or.id
         if let None = self.set.get(id) {
