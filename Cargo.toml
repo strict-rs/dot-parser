@@ -1,7 +1,12 @@
 [package]
 name = "dot-parser"
 version = "0.1.0"
-edition = "2018"
+authors = ["Martin Vassor<m.vassor@imperial.ac.uk"]
+edition = "2021"
+description = "A parser for DOT/Graphviz files."
+readme = "README.md"
+keywords = ["graphviz", "dot", "parser", "graph"]
+category = ["parser-implementations"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
