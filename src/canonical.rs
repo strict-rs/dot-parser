@@ -1,3 +1,12 @@
+//! This modules implement "Canonical graphs". This is motivated by the fact
+//! that graphs parsed naively may be difficult to work with, from a programming
+//! viewpoint: typically, "attr_list" in the grammar are defined as 
+//! "[ID = ID, ...][ID = ID, ...]". Therefore, we may want to flatten such
+//! structures. This is done in the `canonical` module.
+//!
+//! The main structure of the module is `Graph`, which implements such a flatten
+//! graph.
+
 use std::collections::HashMap;
 use std::ops::AddAssign;
 
@@ -18,11 +27,19 @@ use crate::ast::{
 /// `Graph`, the lists are flatten.
 #[derive(Debug)]
 pub struct Graph<'a, A> {
+    /// Specifies if the `Graph` is strict or not. A "strict" graph must not
+    /// contain the same edge multiple times. Notice that, for undirected edge,
+    /// an edge from `A` to `B` and an edge from `B` to `A` are equals.
     pub strict: bool,
+    /// Specifies if the `Graph` is directed.
     pub is_digraph: bool,
+    /// The name of the `Graph`, if any.
     pub name: Option<&'a str>,
+    /// The global attributes of the graph.
     pub attr: Vec<AttrStmt<A>>,
+    /// The nodes of the graph.
     pub nodes: NodeSet<'a, A>,
+    /// The edges of the graph.
     pub edges: EdgeSet<'a, A>,
 }
 
@@ -66,10 +83,14 @@ where
     }
 }
 
+/// A single node of the graph.
 #[derive(Debug)]
 pub struct Node<'a, A> {
+    /// The identifier of the node.
     pub id: &'a str,
+    /// The port of the node.
     pub port: Option<Port<'a>>,
+    /// The attributes that apply to this node.
     pub attr: AList<'a, A>,
 }
 
@@ -94,6 +115,7 @@ impl<'a, A> From<&NodeID<'a>> for Node<'a, A> {
     }
 }
 
+/// A set of `Node`s.
 #[derive(Debug)]
 pub struct NodeSet<'a, A> {
     set: HashMap<&'a str, Node<'a, A>>,
@@ -121,8 +143,10 @@ where
     }
 }
 
+/// A set of `Edge`s.
 #[derive(Debug)]
 pub struct EdgeSet<'a, A> {
+    /// `Edge`s of the set.
     pub set: Vec<Edge<'a, A>>,
 }
 
@@ -140,10 +164,14 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
     }
 }
 
+/// A single edge of the graph.
 #[derive(Debug)]
 pub struct Edge<'a, A> {
+    /// The name of the origin of the edge.
     pub from: &'a str,
+    /// The name of the destination of the edge.
     pub to: &'a str,
+    /// A list of attributes that apply to this specific edge.
     pub attr: AList<'a, A>,
 }
 
@@ -199,9 +227,15 @@ where
 }
 
 #[derive(Debug)]
+/// An `AttrStmt`, i.e. a statement that applies to either the whole graph, all
+/// edges, or all nodes. Note that, in a canonical graph, `AttrStmt`s contain a
+/// single statement.
 pub enum AttrStmt<A> {
+    /// An `AttrStmt` that applies to the whole graph.
     Graph(A),
+    /// An `AttrStmt` that applies to all nodes of the graph.
     Node(A),
+    /// An `AttrStmt` that applies to all edges of the graph.
     Edge(A),
 }
 
