@@ -6,7 +6,7 @@ edition = "2021"
 description = "A parser for DOT/Graphviz files."
 readme = "README.md"
 keywords = ["graphviz", "dot", "parser", "graph"]
-category = ["parser-implementations"]
+categories = ["parser-implementations"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
