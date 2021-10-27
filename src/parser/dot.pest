@@ -1,6 +1,6 @@
 
-not_quote = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "<" | ">" | "(" | ")" | ":" | " " }
-not_lt_gt = { ASCII_ALPHANUMERIC | "_" | "!" | "?" | "\"" | "(" | ")" | ":" | " " }
+not_quote = { !("\"") ~ ANY }
+not_lt_gt = { !("<" | ">") ~ ANY }
 
 ident1 = _{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
 numeral = _{ "-"? ~ ( ("." ~ ASCII_DIGIT+) | ( ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT*)? ) ) }
