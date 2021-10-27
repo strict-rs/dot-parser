@@ -5,19 +5,19 @@
 use pest::iterators::Pair;
 use pest::Parser;
 
-use std::marker::PhantomData;
 use std::iter::FromIterator;
- 
+use std::marker::PhantomData;
+
 mod parser {
     use pest_derive::Parser;
 
-#[derive(Parser)]
-#[grammar = "parser/dot.pest"]
+    #[derive(Parser)]
+    #[grammar = "parser/dot.pest"]
     pub struct DotParser;
 }
 
-use self::parser::Rule;
 use self::parser::DotParser;
+use self::parser::Rule;
 
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
@@ -59,13 +59,17 @@ impl<'a> Graph<'a> {
             pair = inner.next().unwrap();
         }
         let stmts = StmtList::parse(pair).unwrap();
-        Ok(Graph { strict, is_digraph, name, stmts })
+        Ok(Graph {
+            strict,
+            is_digraph,
+            name,
+            stmts,
+        })
     }
 
     /// Read a graph from a DOT file.
     pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
-        DotParser::parse(Rule::dotgraph, file)
-            .map(|mut p| Graph::parse(p.next().unwrap()).unwrap())
+        DotParser::parse(Rule::dotgraph, file).map(|mut p| Graph::parse(p.next().unwrap()).unwrap())
     }
 }
 
@@ -81,7 +85,8 @@ impl<'a, A> Graph<'a, A> {
     where
         F: Fn(A) -> Option<B>,
     {
-        let new_stmts: StmtList<'a, B> = self.stmts
+        let new_stmts: StmtList<'a, B> = self
+            .stmts
             .into_iter()
             .map(|stmt| stmt.filter_map_attr(&f))
             .collect();
@@ -89,7 +94,7 @@ impl<'a, A> Graph<'a, A> {
             strict: self.strict,
             is_digraph: self.is_digraph,
             name: self.name,
-            stmts: new_stmts
+            stmts: new_stmts,
         }
     }
 }
@@ -99,7 +104,7 @@ impl<'a, A> Graph<'a, A> {
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct StmtList<'a, A = (&'a str, &'a str)> {
     /// The list of statements.
-    pub stmts: Vec<Stmt<'a, A>>
+    pub stmts: Vec<Stmt<'a, A>>,
 }
 
 impl<'a> StmtList<'a> {
@@ -107,7 +112,7 @@ impl<'a> StmtList<'a> {
         let mut stmts = Vec::new();
         let mut inner = p.into_inner();
         match inner.next() {
-            None => {},
+            None => {}
             Some(stmt) => {
                 let tail = inner.next().unwrap();
                 let mut tail = StmtList::parse(tail).unwrap();
@@ -116,7 +121,7 @@ impl<'a> StmtList<'a> {
                 stmts.append(&mut tail.stmts);
             }
         }
-        Ok(StmtList{ stmts })
+        Ok(StmtList { stmts })
     }
 }
 
@@ -138,15 +143,13 @@ impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
     }
 }
 
-impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A>
-where
-{
+impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
     fn from_iter<T>(iter: T) -> Self
     where
-        T: IntoIterator<Item=Stmt<'a, A>>,
+        T: IntoIterator<Item = Stmt<'a, A>>,
     {
         Self {
-            stmts: iter.into_iter().collect()
+            stmts: iter.into_iter().collect(),
         }
     }
 }
@@ -154,7 +157,7 @@ where
 /// A statement of the graph. This corresponds to the `stmt` non-terminal of the
 /// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub enum Stmt<'a, A= (&'a str, &'a str)> {
+pub enum Stmt<'a, A = (&'a str, &'a str)> {
     /// A node statement.
     NodeStmt(NodeStmt<'a, A>),
     /// An edge statement.
@@ -175,7 +178,7 @@ impl<'a> Stmt<'a> {
             Rule::id_eq => {
                 let mut inners = inner.into_inner();
                 let id1 = inners.next().unwrap().as_str();
-                let id2 =  inners.next().unwrap().as_str();
+                let id2 = inners.next().unwrap().as_str();
                 Ok(Stmt::IDEq(id1, id2))
             }
             other => {
@@ -349,7 +352,7 @@ impl<'a, A> AttrStmt<'a, A> {
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AttrList<'a, A = (&'a str, &'a str)> {
     /// The list of `AList`s.
-    pub elems: Vec<AList<'a, A>>
+    pub elems: Vec<AList<'a, A>>,
 }
 
 impl<'a> AttrList<'a> {
@@ -357,24 +360,28 @@ impl<'a> AttrList<'a> {
         let mut v: Vec<AList<'a>> = Vec::new();
         let mut inners = p.into_inner();
         let alist = AList::parse(inners.next().unwrap()).unwrap();
-        let mut tail = inners.next().map(|p|
-            AttrList::parse(p).map(|alist| alist.elems).unwrap_or(Vec::new())
-            ).unwrap_or(Vec::new());
+        let mut tail = inners
+            .next()
+            .map(|p| {
+                AttrList::parse(p)
+                    .map(|alist| alist.elems)
+                    .unwrap_or(Vec::new())
+            })
+            .unwrap_or(Vec::new());
         v.push(alist);
         v.append(&mut tail);
 
-        Ok(AttrList {
-            elems: v
-        })
+        Ok(AttrList { elems: v })
     }
 }
 
 impl<'a, A> AttrList<'a, A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrList<'a, B> {
         AttrList {
-            elems: self.into_iter()
+            elems: self
+                .into_iter()
                 .map(|alist| alist.filter_map_attr(f))
-                .collect()
+                .collect(),
         }
     }
 
@@ -391,15 +398,14 @@ impl<'a, A> AttrList<'a, A> {
     }
 }
 
-impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A>
-{
+impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A> {
     fn from_iter<T>(iter: T) -> Self
     where
-        T: IntoIterator<Item=AList<'a, A>>,
+        T: IntoIterator<Item = AList<'a, A>>,
     {
-            Self {
-                elems: iter.into_iter().map(|u| u.into_iter().collect()).collect(),
-            }
+        Self {
+            elems: iter.into_iter().map(|u| u.into_iter().collect()).collect(),
+        }
     }
 }
 
@@ -435,10 +441,15 @@ impl<'a> AList<'a> {
         let mut v = Vec::new();
         let mut inners = p.into_inner();
         let id1 = inners.next().unwrap().as_str();
-        let id2 =  inners.next().unwrap().as_str();
-        let mut tail = inners.next().map(|p|
-            AList::parse(p).map(|alist| alist.elems).unwrap_or(Vec::new())
-            ).unwrap_or(Vec::new());
+        let id2 = inners.next().unwrap().as_str();
+        let mut tail = inners
+            .next()
+            .map(|p| {
+                AList::parse(p)
+                    .map(|alist| alist.elems)
+                    .unwrap_or(Vec::new())
+            })
+            .unwrap_or(Vec::new());
         v.push((id1, id2));
         v.append(&mut tail);
 
@@ -450,16 +461,14 @@ impl<'a> AList<'a> {
 }
 
 impl<'a, A> AList<'a, A> {
-    pub (in crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
+    pub(in crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
         AList {
-            elems: self.into_iter()
-                .filter_map(f)
-                .collect(),
+            elems: self.into_iter().filter_map(f).collect(),
             _p: PhantomData,
         }
     }
 
-    pub (in crate) fn empty() -> Self {
+    pub(in crate) fn empty() -> Self {
         AList {
             elems: Vec::new(),
             _p: PhantomData,
@@ -469,11 +478,13 @@ impl<'a, A> AList<'a, A> {
 
 impl<'a, A> FromIterator<A> for AList<'a, A> {
     fn from_iter<T>(iter: T) -> Self
-        where T: IntoIterator<Item=A> {
-            Self {
-                elems: iter.into_iter().collect(),
-                _p: PhantomData
-            }
+    where
+        T: IntoIterator<Item = A>,
+    {
+        Self {
+            elems: iter.into_iter().collect(),
+            _p: PhantomData,
+        }
     }
 }
 
@@ -534,8 +545,7 @@ impl<'a, A> EdgeStmt<'a, A> {
         EdgeStmt {
             node: self.node,
             next: self.next,
-            attr: self.attr
-                .map(|a| a.filter_map_attr(f)),
+            attr: self.attr.map(|a| a.filter_map_attr(f)),
         }
     }
 }
@@ -575,8 +585,8 @@ impl<'a> NodeStmt<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
         let mut inners = p.into_inner();
         let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
-        let attr= inners.next().map(|p| AttrList::parse(p).unwrap());
-        Ok(NodeStmt{ node, attr })
+        let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
+        Ok(NodeStmt { node, attr })
     }
 }
 
@@ -584,8 +594,7 @@ impl<'a, A> NodeStmt<'a, A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> NodeStmt<'a, B> {
         NodeStmt {
             node: self.node,
-            attr: self.attr
-                .map(|a| a.filter_map_attr(f)),
+            attr: self.attr.map(|a| a.filter_map_attr(f)),
         }
     }
 
@@ -634,8 +643,8 @@ impl<'a> Port<'a> {
                 let comp_pair = inners.next();
                 let opt_comp = comp_pair.map(|p| CompassPt::parse(p).unwrap());
                 Ok(Port::ID(inner.as_str(), opt_comp))
-                        }
-            _ => Err(())
+            }
+            _ => Err(()),
         }
     }
 }
@@ -667,18 +676,18 @@ pub enum CompassPt {
 
 impl CompassPt {
     fn parse(p: Pair<Rule>) -> Result<Self, ()> {
-       match p.into_inner().next().unwrap().as_rule() {
-           Rule::n => Ok(CompassPt::N),
-           Rule::ne => Ok(CompassPt::NE),
-           Rule::e => Ok(CompassPt::E),
-           Rule::se => Ok(CompassPt::SE),
-           Rule::s => Ok(CompassPt::S),
-           Rule::sw => Ok(CompassPt::SW),
-           Rule::w => Ok(CompassPt::W),
-           Rule::nw => Ok(CompassPt::NW),
-           Rule::c => Ok(CompassPt::C),
-           Rule::underscore => Ok(CompassPt::Underscore),
-           _ => Err(()),
-       }
+        match p.into_inner().next().unwrap().as_rule() {
+            Rule::n => Ok(CompassPt::N),
+            Rule::ne => Ok(CompassPt::NE),
+            Rule::e => Ok(CompassPt::E),
+            Rule::se => Ok(CompassPt::SE),
+            Rule::s => Ok(CompassPt::S),
+            Rule::sw => Ok(CompassPt::SW),
+            Rule::w => Ok(CompassPt::W),
+            Rule::nw => Ok(CompassPt::NW),
+            Rule::c => Ok(CompassPt::C),
+            Rule::underscore => Ok(CompassPt::Underscore),
+            _ => Err(()),
+        }
     }
 }

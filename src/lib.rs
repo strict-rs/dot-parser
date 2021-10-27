@@ -13,6 +13,5 @@
 //! structure in the `canonical` module aims to provide a canonic representation
 //! of the graph, much easier to work with.
 
-
 pub mod ast;
 pub mod canonical;

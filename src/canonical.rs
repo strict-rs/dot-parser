@@ -1,6 +1,6 @@
 //! This modules implement "Canonical graphs". This is motivated by the fact
 //! that graphs parsed naively may be difficult to work with, from a programming
-//! viewpoint: typically, "attr_list" in the grammar are defined as 
+//! viewpoint: typically, `attr_list` in the grammar are defined as
 //! "[ID = ID, ...][ID = ID, ...]". Therefore, we may want to flatten such
 //! structures. This is done in the `canonical` module.
 //!
@@ -11,14 +11,7 @@ use std::collections::HashMap;
 use std::ops::AddAssign;
 
 use crate::ast::{
-    Graph as AstGraph,
-    AList,
-    EdgeStmt,
-    AttrStmt as AstAttrStmt,
-    NodeStmt,
-    NodeID,
-    Port,
-    Stmt,
+    AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
 
 /// A `Graph` is a structure that can be created from a regular
@@ -55,7 +48,8 @@ impl<'a, A> Graph<'a, A> {
     where
         F: Fn(A) -> Option<B>,
     {
-        let new_attr = self.attr
+        let new_attr = self
+            .attr
             .into_iter()
             .filter_map(|attr_stmt| attr_stmt.filter_map(&f))
             .collect();
@@ -73,9 +67,9 @@ impl<'a, A> Graph<'a, A> {
     }
 }
 
-impl <'a, A> From<AstGraph<'a, A>> for Graph<'a, A> 
+impl<'a, A> From<AstGraph<'a, A>> for Graph<'a, A>
 where
-    A: Clone
+    A: Clone,
 {
     fn from(graph: AstGraph<'a, A>) -> Self {
         let mut attrs: Vec<AstAttrStmt<_>> = Vec::new();
@@ -95,7 +89,7 @@ where
         let edges: EdgeSet<A> = (edges, &mut nodes).into();
         let attr: Vec<AttrStmt<A>> = attrs
             .into_iter()
-            .map(|stmt: AstAttrStmt<_>|{
+            .map(|stmt: AstAttrStmt<_>| {
                 let attr_l: Vec<AttrStmt<A>> = stmt.into();
                 attr_l
             })
@@ -129,8 +123,7 @@ impl<'a, A> From<NodeStmt<'a, A>> for Node<'a, A> {
         Node {
             id: stmt.node.id,
             port: stmt.node.port,
-            attr: stmt.attr.map(|list| list.into())
-                .unwrap_or(AList::empty())
+            attr: stmt.attr.map(|list| list.into()).unwrap_or(AList::empty()),
         }
     }
 }
@@ -165,8 +158,7 @@ pub struct NodeSet<'a, A> {
 }
 
 impl<'a, A> NodeSet<'a, A> {
-    fn insert_if_absent<'b>(&'b mut self, id: &'a str, or: Node<'a, A>)
-    {
+    fn insert_if_absent<'b>(&'b mut self, id: &'a str, or: Node<'a, A>) {
         // TODO: clarify what happens if id != or.id
         if let None = self.set.get(id) {
             self.set.insert(id, or);
@@ -177,24 +169,22 @@ impl<'a, A> NodeSet<'a, A> {
     where
         F: Fn(A) -> Option<B>,
     {
-        let new_set = self.set
+        let new_set = self
+            .set
             .into_iter()
-            .map(|(name, node)| {
-                (name, node.map(&f))
-            })
+            .map(|(name, node)| (name, node.map(&f)))
             .collect();
-        NodeSet {
-            set: new_set
-        }
+        NodeSet { set: new_set }
     }
 }
 
-impl<'a, A, I> From<I> for NodeSet<'a, A> 
+impl<'a, A, I> From<I> for NodeSet<'a, A>
 where
-    I: IntoIterator<Item=NodeStmt<'a, A>>
+    I: IntoIterator<Item = NodeStmt<'a, A>>,
 {
     fn from(nodes: I) -> Self {
-        let set: HashMap<_, _> = nodes.into_iter()
+        let set: HashMap<_, _> = nodes
+            .into_iter()
             .map(|node| (node.node.id, node.into()))
             .collect();
         NodeSet { set }
@@ -210,24 +200,15 @@ pub struct EdgeSet<'a, A> {
 
 impl<'a, A> EdgeSet<'a, A> {
     fn empty() -> Self {
-        Self {
-            set: Vec::new()
-        }
+        Self { set: Vec::new() }
     }
 
     fn map<F, B>(self, f: F) -> EdgeSet<'a, B>
     where
         F: Fn(A) -> Option<B>,
     {
-        let new_set = self.set
-            .into_iter()
-            .map(|edge| {
-               edge.map(&f)
-            })
-            .collect();
-        EdgeSet {
-            set: new_set
-        }
+        let new_set = self.set.into_iter().map(|edge| edge.map(&f)).collect();
+        EdgeSet { set: new_set }
     }
 }
 
@@ -261,7 +242,7 @@ impl<'a, A> Edge<'a, A> {
     }
 }
 
-impl<'a, A> From<(EdgeStmt<'a, A>, &mut NodeSet<'a, A>)> for EdgeSet<'a, A> 
+impl<'a, A> From<(EdgeStmt<'a, A>, &mut NodeSet<'a, A>)> for EdgeSet<'a, A>
 where
     A: Clone,
 {
@@ -289,7 +270,7 @@ where
             set.push(edge);
 
             if let None = rhs.next {
-                    return EdgeSet { set, }
+                return EdgeSet { set };
             }
             from = to;
             rhs = *(rhs.next.unwrap());
@@ -297,10 +278,10 @@ where
     }
 }
 
-impl<'a, A, I> From<(I, &mut NodeSet<'a, A>)> for EdgeSet<'a, A> 
+impl<'a, A, I> From<(I, &mut NodeSet<'a, A>)> for EdgeSet<'a, A>
 where
-    I: IntoIterator<Item=EdgeStmt<'a, A>>,
-    A: Clone
+    I: IntoIterator<Item = EdgeStmt<'a, A>>,
+    A: Clone,
 {
     fn from(tuple: (I, &mut NodeSet<'a, A>)) -> Self {
         let (stmts, nodes) = tuple;
@@ -331,21 +312,27 @@ impl<A> AttrStmt<A> {
         F: Fn(A) -> Option<B>,
     {
         match self {
-            AttrStmt::Graph(a) => if let Some(b) = f(a) {
-                Some(AttrStmt::Graph(b))
-            } else {
-                None
-            },
-            AttrStmt::Node(a) => if let Some(b) = f(a) {
-                Some(AttrStmt::Node(b))
-            } else {
-                None
-            },
-            AttrStmt::Edge(a) => if let Some(b) = f(a) {
-                Some(AttrStmt::Edge(b))
-            } else {
-                None
-            },
+            AttrStmt::Graph(a) => {
+                if let Some(b) = f(a) {
+                    Some(AttrStmt::Graph(b))
+                } else {
+                    None
+                }
+            }
+            AttrStmt::Node(a) => {
+                if let Some(b) = f(a) {
+                    Some(AttrStmt::Node(b))
+                } else {
+                    None
+                }
+            }
+            AttrStmt::Edge(a) => {
+                if let Some(b) = f(a) {
+                    Some(AttrStmt::Edge(b))
+                } else {
+                    None
+                }
+            }
         }
     }
 }
@@ -355,22 +342,25 @@ impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {
         match self {
             AstAttrStmt::Graph(list) => {
                 let alist: AList<'a, A> = list.into();
-                alist.into_iter()
+                alist
+                    .into_iter()
                     .map(|attr| AttrStmt::Graph(attr.into()))
                     .collect()
-            },
+            }
             AstAttrStmt::Node(list) => {
                 let alist: AList<'a, A> = list.into();
-                alist.into_iter()
+                alist
+                    .into_iter()
                     .map(|attr| AttrStmt::Node(attr.into()))
                     .collect()
-            },
+            }
             AstAttrStmt::Edge(list) => {
                 let alist: AList<'a, A> = list.into();
-                alist.into_iter()
+                alist
+                    .into_iter()
                     .map(|attr| AttrStmt::Edge(attr.into()))
                     .collect()
-            },
+            }
         }
     }
 }
