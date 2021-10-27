@@ -43,6 +43,36 @@ pub struct Graph<'a, A> {
     pub edges: EdgeSet<'a, A>,
 }
 
+impl<'a, A> Graph<'a, A> {
+    /// Filter and map attributes. The main intended usage of this function is
+    /// to convert attributes as `&'a str` into an enum, e.g.
+    /// to convert `["label"="whatever", "color"="foo"]` into
+    /// `[Attr::Label(whatever), Attr::Color(foo)]`.
+    ///
+    /// To take into account non-standard attributes, the `Attr` enum has to be
+    /// provided by the user.
+    pub fn filter_map<F, B>(self, f: F) -> Graph<'a, B>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        let new_attr = self.attr
+            .into_iter()
+            .filter_map(|attr_stmt| attr_stmt.filter_map(&f))
+            .collect();
+        let new_nodes = self.nodes.map(&f);
+        let new_edges = self.edges.map(&f);
+
+        Graph {
+            strict: self.strict,
+            is_digraph: self.is_digraph,
+            name: self.name,
+            attr: new_attr,
+            nodes: new_nodes,
+            edges: new_edges,
+        }
+    }
+}
+
 impl <'a, A> From<AstGraph<'a, A>> for Graph<'a, A> 
 where
     A: Clone
@@ -115,6 +145,19 @@ impl<'a, A> From<&NodeID<'a>> for Node<'a, A> {
     }
 }
 
+impl<'a, A> Node<'a, A> {
+    fn map<F, B>(self, f: F) -> Node<'a, B>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        Node {
+            id: self.id,
+            port: self.port,
+            attr: self.attr.filter_map_attr(&f),
+        }
+    }
+}
+
 /// A set of `Node`s.
 #[derive(Debug)]
 pub struct NodeSet<'a, A> {
@@ -127,6 +170,21 @@ impl<'a, A> NodeSet<'a, A> {
         // TODO: clarify what happens if id != or.id
         if let None = self.set.get(id) {
             self.set.insert(id, or);
+        }
+    }
+
+    fn map<F, B>(self, f: F) -> NodeSet<'a, B>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        let new_set = self.set
+            .into_iter()
+            .map(|(name, node)| {
+                (name, node.map(&f))
+            })
+            .collect();
+        NodeSet {
+            set: new_set
         }
     }
 }
@@ -156,6 +214,21 @@ impl<'a, A> EdgeSet<'a, A> {
             set: Vec::new()
         }
     }
+
+    fn map<F, B>(self, f: F) -> EdgeSet<'a, B>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        let new_set = self.set
+            .into_iter()
+            .map(|edge| {
+               edge.map(&f)
+            })
+            .collect();
+        EdgeSet {
+            set: new_set
+        }
+    }
 }
 
 impl<'a, A> AddAssign for EdgeSet<'a, A> {
@@ -173,6 +246,19 @@ pub struct Edge<'a, A> {
     pub to: &'a str,
     /// A list of attributes that apply to this specific edge.
     pub attr: AList<'a, A>,
+}
+
+impl<'a, A> Edge<'a, A> {
+    fn map<F, B>(self, f: F) -> Edge<'a, B>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        Edge {
+            from: self.from,
+            to: self.to,
+            attr: self.attr.filter_map_attr(&f),
+        }
+    }
 }
 
 impl<'a, A> From<(EdgeStmt<'a, A>, &mut NodeSet<'a, A>)> for EdgeSet<'a, A> 
@@ -237,6 +323,31 @@ pub enum AttrStmt<A> {
     Node(A),
     /// An `AttrStmt` that applies to all edges of the graph.
     Edge(A),
+}
+
+impl<A> AttrStmt<A> {
+    fn filter_map<F, B>(self, f: F) -> Option<AttrStmt<B>>
+    where
+        F: Fn(A) -> Option<B>,
+    {
+        match self {
+            AttrStmt::Graph(a) => if let Some(b) = f(a) {
+                Some(AttrStmt::Graph(b))
+            } else {
+                None
+            },
+            AttrStmt::Node(a) => if let Some(b) = f(a) {
+                Some(AttrStmt::Node(b))
+            } else {
+                None
+            },
+            AttrStmt::Edge(a) => if let Some(b) = f(a) {
+                Some(AttrStmt::Edge(b))
+            } else {
+                None
+            },
+        }
+    }
 }
 
 impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {

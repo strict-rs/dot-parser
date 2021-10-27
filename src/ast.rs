@@ -450,7 +450,7 @@ impl<'a> AList<'a> {
 }
 
 impl<'a, A> AList<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
+    pub (in crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
         AList {
             elems: self.into_iter()
                 .filter_map(f)
