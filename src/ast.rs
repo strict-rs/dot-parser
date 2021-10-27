@@ -26,9 +26,15 @@ use self::parser::DotParser;
 /// value of the attribute. The library provides functions to map from one type
 /// to an other.
 pub struct Graph<'a, A = (&'a str, &'a str)> {
+    /// Specifies if the `Graph` is strict or not. A "strict" graph must not
+    /// contain the same edge multiple times. Notice that, for undirected edge,
+    /// an edge from `A` to `B` and an edge from `B` to `A` are equals.
     pub strict: bool,
+    /// Specifies if the `Graph` is directed.
     pub is_digraph: bool,
+    /// The name of the `Graph`, if any.
     pub name: Option<&'a str>,
+    /// The statements that describe the graph.
     pub stmts: StmtList<'a, A>,
 }
 
@@ -56,6 +62,7 @@ impl<'a> Graph<'a> {
         Ok(Graph { strict, is_digraph, name, stmts })
     }
 
+    /// Read a graph from a DOT file.
     pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
         DotParser::parse(Rule::dotgraph, file)
             .map(|mut p| Graph::parse(p.next().unwrap()).unwrap())
@@ -87,8 +94,11 @@ impl<'a, A> Graph<'a, A> {
     }
 }
 
+/// A list of statements. This corresponds to the `stmt_list` non-terminal of the
+/// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct StmtList<'a, A = (&'a str, &'a str)> {
+    /// The list of statements.
     pub stmts: Vec<Stmt<'a, A>>
 }
 
@@ -141,11 +151,17 @@ where
     }
 }
 
+/// A statement of the graph. This corresponds to the `stmt` non-terminal of the
+/// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Stmt<'a, A= (&'a str, &'a str)> {
+    /// A node statement.
     NodeStmt(NodeStmt<'a, A>),
+    /// An edge statement.
     EdgeStmt(EdgeStmt<'a, A>),
+    /// An attribute statement.
     AttrStmt(AttrStmt<'a, A>),
+    /// An alias statement.
     IDEq(&'a str, &'a str),
 }
 
@@ -171,7 +187,9 @@ impl<'a> Stmt<'a> {
 }
 
 impl<'a, A> Stmt<'a, A> {
-    pub fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+    /// Convert a statement with attributes of type `A` into a statement with
+    /// attributes of type `B`.
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
         match self {
             Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
             Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
@@ -287,10 +305,15 @@ impl<'a, A> Stmt<'a, A> {
     }
 }
 
+/// An attribute statement. This corresponds to the rule `attr_stmt`
+/// non-terminal of the grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
+    /// An `AttrStmt` on the whole graph.
     Graph(AttrList<'a, A>),
+    /// An `AttrStmt` on each nodes of the graph.
     Node(AttrList<'a, A>),
+    /// An `AttrStmt` on each edges of the graph.
     Edge(AttrList<'a, A>),
 }
 
@@ -318,8 +341,14 @@ impl<'a, A> AttrStmt<'a, A> {
     }
 }
 
+/// A list of `AList`s, i.e. a list of list of attributes. This (strange)
+/// indirection is induced by the grammar. This structure corresponds to the
+/// `attr_list` non-terminal of the grammar.
+///
+/// Notice methods `flatten` and `flatten_ref` to remove the indirection.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AttrList<'a, A = (&'a str, &'a str)> {
+    /// The list of `AList`s.
     pub elems: Vec<AList<'a, A>>
 }
 
@@ -355,6 +384,8 @@ impl<'a, A> AttrList<'a, A> {
         self.into()
     }
 
+    /// Flatten the nested `AList`s: returns a single `AList` that contains all
+    /// attributes contained in the `AttrList`.
     pub fn flatten_ref<'b>(&'b self) -> AList<'a, &'b A> {
         self.into()
     }
@@ -390,8 +421,11 @@ impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
     }
 }
 
+/// A list of attributes. This corresponds to the 'a_list' non-terminal of the
+/// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
 pub struct AList<'a, A = (&'a str, &'a str)> {
+    /// The attributes in the list.
     pub elems: Vec<A>,
     _p: PhantomData<&'a ()>,
 }
