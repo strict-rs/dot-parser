@@ -3,15 +3,21 @@
 //! grammar.
 
 use pest::iterators::Pair;
-use pest_derive::Parser;
 use pest::Parser;
 
 use std::marker::PhantomData;
 use std::iter::FromIterator;
  
+mod parser {
+    use pest_derive::Parser;
+
 #[derive(Parser)]
 #[grammar = "parser/dot.pest"]
-pub struct DotParser;
+    pub struct DotParser;
+}
+
+use self::parser::Rule;
+use self::parser::DotParser;
 
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
