@@ -1,5 +1,5 @@
 //! This module implements an Abstract Syntax Tree for Dot graphs. The main
-//! structure is `Graph`, which corresponds to the "graph" non-terminal in the
+//! structure is `Graph`, which corresponds to the `graph` non-terminal in the
 //! grammar.
 
 use pest::iterators::Pair;
@@ -421,7 +421,7 @@ impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
     }
 }
 
-/// A list of attributes. This corresponds to the 'a_list' non-terminal of the
+/// A list of attributes. This corresponds to the `a_list` non-terminal of the
 /// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
 pub struct AList<'a, A = (&'a str, &'a str)> {
@@ -507,7 +507,7 @@ impl<'a, 'b, A> From<&'b AttrList<'a, A>> for AList<'a, &'b A> {
     }
 }
 
-/// The description of an edge. This corresponds to the "edge_stmt" non-terminal
+/// The description of an edge. This corresponds to the `edge_stmt` non-terminal
 /// of the grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
@@ -541,7 +541,7 @@ impl<'a, A> EdgeStmt<'a, A> {
 }
 
 /// The Right hand side of an edge description. This corresponds to the
-/// "EdgeRHS" non-terminal of the grammar.
+/// `EdgeRHS` non-terminal of the grammar.
 /// Notice that the grammar allows multiple EdgeRHS in sequence, to chain edges:
 /// `A -> B -> C`.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -561,7 +561,7 @@ impl<'a> EdgeRHS<'a> {
     }
 }
 
-/// This structure corresponds to the "node_stmt" non-terminal of the grammar.
+/// This structure corresponds to the `node_stmt` non-terminal of the grammar.
 /// It is basically a node identifier attached to some attributes.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
@@ -596,7 +596,7 @@ impl<'a, A> NodeStmt<'a, A> {
     }
 }
 
-/// This structure corresponds to the "node_id" non-terminal of the grammar.
+/// This structure corresponds to the `node_id` non-terminal of the grammar.
 /// If contains the identifier of the node, and possibly a port.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeID<'a> {
@@ -615,7 +615,7 @@ impl<'a> NodeID<'a> {
     }
 }
 
-/// This enum corresponds to the "port" non-terminal of the grammar.
+/// This enum corresponds to the `port` non-terminal of the grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Copy, Clone)]
 pub enum Port<'a> {
     /// The variant in which an ID is given, and possibly a compass point.
@@ -640,7 +640,7 @@ impl<'a> Port<'a> {
     }
 }
 
-/// An enum that corresponds to the "compass_pt" non-terminal of the grammar.
+/// An enum that corresponds to the `compass_pt` non-terminal of the grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Copy, Clone)]
 pub enum CompassPt {
     /// A North orientation
