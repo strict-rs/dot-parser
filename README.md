@@ -16,6 +16,10 @@ In you Rust source file (to be adapted depending on your needs):
 use dot_parser::*;
 ```
 
+## Limitations
+
+The current version does not support subgraphs.
+
 ## Acknowledgement
 
 This crate was written by 
