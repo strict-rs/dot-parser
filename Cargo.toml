@@ -11,5 +11,6 @@ license = "GPL-2.0-or-later"
 repository = "https://framagit.org/Bromind/dot-parser"
 
 [dependencies]
-pest = "2.1.3"
-pest_derive = "2.1.0"
+pest = "*"
+pest_derive = "*"
+either = "*"

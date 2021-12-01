@@ -5,6 +5,8 @@
 use pest::iterators::Pair;
 use pest::Parser;
 
+use either::Either;
+
 use std::iter::FromIterator;
 use std::marker::PhantomData;
 
@@ -166,6 +168,8 @@ pub enum Stmt<'a, A = (&'a str, &'a str)> {
     AttrStmt(AttrStmt<'a, A>),
     /// An alias statement.
     IDEq(&'a str, &'a str),
+    /// A subgraph.
+    Subgraph(Subgraph<'a, A>),
 }
 
 impl<'a> Stmt<'a> {
@@ -181,6 +185,7 @@ impl<'a> Stmt<'a> {
                 let id2 = inners.next().unwrap().as_str();
                 Ok(Stmt::IDEq(id1, id2))
             }
+            Rule::subgraph => Subgraph::parse(inner).map(|p| Stmt::Subgraph(p)),
             other => {
                 println!("{:#?}", other);
                 Err(())
@@ -198,6 +203,7 @@ impl<'a, A> Stmt<'a, A> {
             Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
             Stmt::AttrStmt(attr) => Stmt::AttrStmt(attr.filter_map_attr(f)),
             Stmt::IDEq(a, b) => Stmt::IDEq(a, b),
+            Stmt::Subgraph(sub) => Stmt::Subgraph(sub.filter_map_attr(f)),
         }
     }
 
@@ -523,7 +529,7 @@ impl<'a, 'b, A> From<&'b AttrList<'a, A>> for AList<'a, &'b A> {
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
     /// The origin of the edge.
-    pub node: NodeID<'a>,
+    pub from: Either<NodeID<'a>, Subgraph<'a, A>>,
     /// The destination of the edge.
     pub next: EdgeRHS<'a>,
     /// The attributes of the edge.
@@ -533,10 +539,10 @@ pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
 impl<'a> EdgeStmt<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
         let mut inners = p.into_inner();
-        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let from = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
-        Ok(EdgeStmt { node, next, attr })
+        Ok(EdgeStmt { from, next, attr })
     }
 }
 
@@ -557,7 +563,7 @@ impl<'a, A> EdgeStmt<'a, A> {
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeRHS<'a> {
     /// The identifier of the destination of the edge.
-    pub node: NodeID<'a>,
+    pub to: Either<NodeID<'a>, Subgraph<'a, A>>,
     /// A possible chained RHS.
     pub next: Option<Box<EdgeRHS<'a>>>,
 }
@@ -645,6 +651,45 @@ impl<'a> Port<'a> {
                 Ok(Port::ID(inner.as_str(), opt_comp))
             }
             _ => Err(()),
+        }
+    }
+}
+
+/// A subgraph. This corresponds to the `subgraph` non-terminal of the grammar.
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct Subgraph<'a, A = (&'a str, &'a str)> {
+    /// The (optional) identifier of the subgraph.
+    pub id: Option<&'a str>,
+    /// The statements that describe the subgraph.
+    pub stmts: StmtList<'a, A>,
+}
+
+impl<'a> Subgraph<'a> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        let mut inners = p.into_inner();
+        let inner = inners.next().unwrap();
+        let id = if let Rule::ident = inner.as_rule() {
+            Some(inner.as_str())
+        } else {
+            None
+        };
+        let stmts = StmtList::parse(inners.next().unwrap())?;
+        Ok(Subgraph {
+            id,
+            stmts,
+        })
+    }
+}
+
+impl<'a, A> Subgraph<'a, A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Subgraph<'a, B> {
+        Subgraph {
+            id: self.id,
+            stmts: self
+                .stmts
+                .into_iter()
+                .map(|stmt| stmt.filter_map_attr(&f))
+                .collect(),
         }
     }
 }

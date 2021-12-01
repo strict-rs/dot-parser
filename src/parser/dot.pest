@@ -12,7 +12,7 @@ ident = @{ ident1 | numeral | quote | html }
 dotgraph = { strict? ~ (graph | digraph) ~ ident? ~ "{" ~ stmt_list ~ "}" }
 
 stmt_list = { ( stmt ~ ";"? ~ stmt_list )? }
-stmt = { edge_stmt | attr_stmt | id_eq | node_stmt }
+stmt = { subgraph | edge_stmt | attr_stmt | id_eq | node_stmt }
 
 attr_stmt = { (graph | node | edge) ~ attr_list }
 attr_list = { "[" ~ a_list ~ "]" ~ attr_list? }
@@ -38,6 +38,8 @@ strict = { "strict" }
 digraph = { "digraph" }
 
 id_eq = { ident ~ "=" ~ ident }
+
+subgraph = { "subgraph" ~ ident? ~ "{" ~ stmt_list ~ "}" }
 
 compass_pt = { n | ne | e | se | s | sw | w | nw | c | underscore }
 n = { "n" }

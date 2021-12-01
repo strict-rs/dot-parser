@@ -10,6 +10,8 @@
 use std::collections::HashMap;
 use std::ops::AddAssign;
 
+use either::{Left, Right};
+
 use crate::ast::{
     AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
@@ -250,13 +252,13 @@ where
 {
     fn from(tuple: (EdgeStmt<'a, A>, &mut NodeSet<'a, A>)) -> Self {
         let (stmt, nodes) = tuple;
-        let mut from = stmt.node;
+        let mut from = stmt.from;
         let mut rhs = stmt.next;
         let mut set = Vec::new();
         let attr = stmt.attr.map(|list| list.into()).unwrap_or(AList::empty());
 
         loop {
-            let to = rhs.node;
+            let to = rhs.to;
             let from_id = from.id;
             let to_id = to.id;
 
