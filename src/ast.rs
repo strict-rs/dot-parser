@@ -87,11 +87,7 @@ impl<'a, A> Graph<'a, A> {
     where
         F: Fn(A) -> Option<B>,
     {
-        let new_stmts: StmtList<'a, B> = self
-            .stmts
-            .into_iter()
-            .map(|stmt| stmt.filter_map_attr(&f))
-            .collect();
+        let new_stmts: StmtList<'a, B> = self.stmts.filter_map_attr(f);
         Graph {
             strict: self.strict,
             is_digraph: self.is_digraph,
@@ -124,6 +120,19 @@ impl<'a> StmtList<'a> {
             }
         }
         Ok(StmtList { stmts })
+    }
+}
+
+impl<'a, A> StmtList<'a, A> {
+    fn filter_map_attr<F, B>(self, f: F) -> StmtList<'a, B>
+    where
+        F: Fn(A) -> Option<B>
+    {
+        self
+            .stmts
+            .into_iter()
+            .map(|stmt| stmt.filter_map_attr(&f))
+            .collect()
     }
 }
 
@@ -531,26 +540,34 @@ pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
     /// The origin of the edge.
     pub from: Either<NodeID<'a>, Subgraph<'a, A>>,
     /// The destination of the edge.
-    pub next: EdgeRHS<'a>,
+    pub next: EdgeRHS<'a, A>,
     /// The attributes of the edge.
     pub attr: Option<AttrList<'a, A>>,
 }
 
 impl<'a> EdgeStmt<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        // TODO: Accomodate possible subgraph for `from`
         let mut inners = p.into_inner();
         let from = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
-        Ok(EdgeStmt { from, next, attr })
+        Ok(EdgeStmt { from: Either::Left(from), next, attr })
     }
 }
 
 impl<'a, A> EdgeStmt<'a, A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+        let new_from = match self.from {
+            Either::Left(node_id) => Either::Left(node_id),
+            Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
+        };
+
+        let new_next = self.next.filter_map_attr(f);
+
         EdgeStmt {
-            node: self.node,
-            next: self.next,
+            from: new_from,
+            next: new_next,
             attr: self.attr.map(|a| a.filter_map_attr(f)),
         }
     }
@@ -561,19 +578,35 @@ impl<'a, A> EdgeStmt<'a, A> {
 /// Notice that the grammar allows multiple EdgeRHS in sequence, to chain edges:
 /// `A -> B -> C`.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct EdgeRHS<'a> {
+pub struct EdgeRHS<'a, A> {
     /// The identifier of the destination of the edge.
     pub to: Either<NodeID<'a>, Subgraph<'a, A>>,
     /// A possible chained RHS.
-    pub next: Option<Box<EdgeRHS<'a>>>,
+    pub next: Option<Box<EdgeRHS<'a, A>>>,
 }
 
-impl<'a> EdgeRHS<'a> {
+impl<'a, A> EdgeRHS<'a, A> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
         let mut inners = p.into_inner();
-        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let to = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
         let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
-        Ok(EdgeRHS { node, next })
+        Ok(EdgeRHS { to: Either::Left(to), next })
+    }
+
+    fn filter_map_attr<F, B>(self, f: F) -> EdgeRHS<'a, B> 
+    where
+        F: Fn(A) -> Option<B>
+    {
+        let to = match self.to {
+            Either::Left(node_id) => Either::Left(node_id),
+            Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
+        };
+
+        let next = self.next.map(|e| Box::new(e.filter_map_attr(f)));
+
+        EdgeRHS {
+            to, next,
+        }
     }
 }
 
@@ -682,7 +715,10 @@ impl<'a> Subgraph<'a> {
 }
 
 impl<'a, A> Subgraph<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Subgraph<'a, B> {
+    fn filter_map_attr<F, B>(self, f: F) -> Subgraph<'a, B> 
+    where
+        F: Fn(A) -> Option<B>
+    {
         Subgraph {
             id: self.id,
             stmts: self
@@ -690,6 +726,15 @@ impl<'a, A> Subgraph<'a, A> {
                 .into_iter()
                 .map(|stmt| stmt.filter_map_attr(&f))
                 .collect(),
+        }
+    }
+
+    fn to_graph(self, strict: bool, is_digraph: bool) -> Graph<'a, A> {
+        Self {
+            strict, 
+            is_digraph,
+            name: self.id,
+            stmts: self.stmts,
         }
     }
 }
