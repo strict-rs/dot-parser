@@ -1,6 +1,10 @@
 # dot-parser
 
 This crate provides a parser for [dot files](https://www.graphviz.org/doc/info/lang.html).
+The implementation sticks closely to the formal grammar given by Graphviz. In
+addition, we provide transformation functions (i.e. an equivalent of `flat_map`
+for lists) in order to manipulate graphs, as well as a cannonical representation
+of graphs, which removes subgraphs.
 
 ## Usage
 
