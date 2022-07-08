@@ -83,10 +83,7 @@ impl<'a, A> Graph<'a, A> {
     ///
     /// To take into account non-standard attributes, the `Attr` enum has to be
     /// provided by the user.
-    pub fn filter_map<F, B>(self, f: F) -> Graph<'a, B>
-    where
-        F: Fn(A) -> Option<B>,
-    {
+    pub fn filter_map<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Graph<'a, B> {
         let new_stmts: StmtList<'a, B> = self.stmts.filter_map_attr(f);
         Graph {
             strict: self.strict,
@@ -99,7 +96,7 @@ impl<'a, A> Graph<'a, A> {
 
 /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
 /// grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct StmtList<'a, A = (&'a str, &'a str)> {
     /// The list of statements.
     pub stmts: Vec<Stmt<'a, A>>,
@@ -124,14 +121,10 @@ impl<'a> StmtList<'a> {
 }
 
 impl<'a, A> StmtList<'a, A> {
-    fn filter_map_attr<F, B>(self, f: F) -> StmtList<'a, B>
-    where
-        F: Fn(A) -> Option<B>
-    {
-        self
-            .stmts
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<'a, B> {
+        self.stmts
             .into_iter()
-            .map(|stmt| stmt.filter_map_attr(&f))
+            .map(|stmt| stmt.filter_map_attr(f))
             .collect()
     }
 }
@@ -167,7 +160,7 @@ impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
 
 /// A statement of the graph. This corresponds to the `stmt` non-terminal of the
 /// grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Stmt<'a, A = (&'a str, &'a str)> {
     /// A node statement.
     NodeStmt(NodeStmt<'a, A>),
@@ -206,7 +199,7 @@ impl<'a> Stmt<'a> {
 impl<'a, A> Stmt<'a, A> {
     /// Convert a statement with attributes of type `A` into a statement with
     /// attributes of type `B`.
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
         match self {
             Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
             Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
@@ -321,11 +314,13 @@ impl<'a, A> Stmt<'a, A> {
             None
         }
     }
+
+    // TODO Add is_subgraph
 }
 
 /// An attribute statement. This corresponds to the rule `attr_stmt`
 /// non-terminal of the grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
     /// An `AttrStmt` on the whole graph.
     Graph(AttrList<'a, A>),
@@ -364,7 +359,7 @@ impl<'a, A> AttrStmt<'a, A> {
 /// `attr_list` non-terminal of the grammar.
 ///
 /// Notice methods `flatten` and `flatten_ref` to remove the indirection.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AttrList<'a, A = (&'a str, &'a str)> {
     /// The list of `AList`s.
     pub elems: Vec<AList<'a, A>>,
@@ -535,7 +530,7 @@ impl<'a, 'b, A> From<&'b AttrList<'a, A>> for AList<'a, &'b A> {
 
 /// The description of an edge. This corresponds to the `edge_stmt` non-terminal
 /// of the grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
     /// The origin of the edge.
     pub from: Either<NodeID<'a>, Subgraph<'a, A>>,
@@ -552,12 +547,16 @@ impl<'a> EdgeStmt<'a> {
         let from = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
-        Ok(EdgeStmt { from: Either::Left(from), next, attr })
+        Ok(EdgeStmt {
+            from: Either::Left(from),
+            next,
+            attr,
+        })
     }
 }
 
 impl<'a, A> EdgeStmt<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
         let new_from = match self.from {
             Either::Left(node_id) => Either::Left(node_id),
             Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
@@ -571,13 +570,44 @@ impl<'a, A> EdgeStmt<'a, A> {
             attr: self.attr.map(|a| a.filter_map_attr(f)),
         }
     }
+
+    /// Flatten the EdgeStmt, i.e. removes cases where multiple EdgeRHS are in a single statement.
+    fn flatten(self) -> Vec<EdgeStmt<'a, A>>
+    where
+        A: Clone
+    {
+        let mut from = self.from;
+        let mut to = self.next;
+        let attr = self.attr;
+
+        let mut v = Vec::new();
+
+        loop {
+            let next_step = EdgeStmt {
+                from: from.clone(),
+                next: EdgeRHS{
+                    to: to.to.clone(),
+                    next: None
+                },
+                attr: attr.clone()
+            };
+            v.push(next_step);
+            match to.next {
+                None => return v,
+                Some(rhs) => {
+                    from = to.to;
+                    to = *rhs;
+                }
+            }
+        }
+    }
 }
 
 /// The Right hand side of an edge description. This corresponds to the
 /// `EdgeRHS` non-terminal of the grammar.
 /// Notice that the grammar allows multiple EdgeRHS in sequence, to chain edges:
 /// `A -> B -> C`.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EdgeRHS<'a, A> {
     /// The identifier of the destination of the edge.
     pub to: Either<NodeID<'a>, Subgraph<'a, A>>,
@@ -590,13 +620,13 @@ impl<'a, A> EdgeRHS<'a, A> {
         let mut inners = p.into_inner();
         let to = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
         let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
-        Ok(EdgeRHS { to: Either::Left(to), next })
+        Ok(EdgeRHS {
+            to: Either::Left(to),
+            next,
+        })
     }
 
-    fn filter_map_attr<F, B>(self, f: F) -> EdgeRHS<'a, B> 
-    where
-        F: Fn(A) -> Option<B>
-    {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeRHS<'a, B> {
         let to = match self.to {
             Either::Left(node_id) => Either::Left(node_id),
             Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
@@ -604,15 +634,13 @@ impl<'a, A> EdgeRHS<'a, A> {
 
         let next = self.next.map(|e| Box::new(e.filter_map_attr(f)));
 
-        EdgeRHS {
-            to, next,
-        }
+        EdgeRHS { to, next }
     }
 }
 
 /// This structure corresponds to the `node_stmt` non-terminal of the grammar.
 /// It is basically a node identifier attached to some attributes.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
     /// The identifier of the node.
     pub node: NodeID<'a>,
@@ -646,7 +674,7 @@ impl<'a, A> NodeStmt<'a, A> {
 
 /// This structure corresponds to the `node_id` non-terminal of the grammar.
 /// If contains the identifier of the node, and possibly a port.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct NodeID<'a> {
     /// The identifier of the node.
     pub id: &'a str,
@@ -689,7 +717,7 @@ impl<'a> Port<'a> {
 }
 
 /// A subgraph. This corresponds to the `subgraph` non-terminal of the grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Subgraph<'a, A = (&'a str, &'a str)> {
     /// The (optional) identifier of the subgraph.
     pub id: Option<&'a str>,
@@ -707,31 +735,25 @@ impl<'a> Subgraph<'a> {
             None
         };
         let stmts = StmtList::parse(inners.next().unwrap())?;
-        Ok(Subgraph {
-            id,
-            stmts,
-        })
+        Ok(Subgraph { id, stmts })
     }
 }
 
 impl<'a, A> Subgraph<'a, A> {
-    fn filter_map_attr<F, B>(self, f: F) -> Subgraph<'a, B> 
-    where
-        F: Fn(A) -> Option<B>
-    {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Subgraph<'a, B> {
         Subgraph {
             id: self.id,
             stmts: self
                 .stmts
                 .into_iter()
-                .map(|stmt| stmt.filter_map_attr(&f))
+                .map(|stmt| stmt.filter_map_attr(f))
                 .collect(),
         }
     }
 
     fn to_graph(self, strict: bool, is_digraph: bool) -> Graph<'a, A> {
-        Self {
-            strict, 
+        Graph {
+            strict,
             is_digraph,
             name: self.id,
             stmts: self.stmts,
@@ -779,5 +801,325 @@ impl CompassPt {
             Rule::underscore => Ok(CompassPt::Underscore),
             _ => Err(()),
         }
+    }
+}
+
+pub mod subgraph_free {
+    //! This module represents a flat graph, i.e. a graph without subgraph.
+    pub use crate::ast::AList;
+    pub use crate::ast::AttrList;
+    pub use crate::ast::AttrStmt;
+    pub use crate::ast::NodeID;
+    pub use crate::ast::NodeStmt;
+    pub use crate::ast::Port;
+    use either::Either;
+
+    /// A graph, very similar to Ast::Graph, but can not contain subgraphs.
+    pub struct Graph<'a, A> {
+        /// Specifies if the `Graph` is strict or not. A "strict" graph must not
+        /// contain the same edge multiple times. Notice that, for undirected edge,
+        /// an edge from `A` to `B` and an edge from `B` to `A` are equals.
+        pub strict: bool,
+        /// Specifies if the `Graph` is directed.
+        pub is_digraph: bool,
+        /// The name of the `Graph`, if any.
+        pub name: Option<&'a str>,
+        /// The statements that describe the graph.
+        pub stmts: StmtList<'a, A>,
+    }
+
+    impl<'a, A> Graph<'a, A> {
+        /// Filter and map attributes. The main intended usage of this function is
+        /// to convert attributes as `&'a str` into an enum, e.g.
+        /// to convert `["label"="whatever", "color"="foo"]` into
+        /// `[Attr::Label(whatever), Attr::Color(foo)]`.
+        ///
+        /// To take into account non-standard attributes, the `Attr` enum has to be
+        /// provided by the user.
+        pub fn filter_map<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Graph<'a, B> {
+            let new_stmts: StmtList<'a, B> = self.stmts.filter_map_attr(f);
+            Graph {
+                strict: self.strict,
+                is_digraph: self.is_digraph,
+                name: self.name,
+                stmts: new_stmts,
+            }
+        }
+    }
+
+    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A> {
+        fn from(g: crate::ast::Graph<'a, A>) -> Self {
+            unimplemented!()
+        }
+    }
+
+    /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
+    /// grammar.
+    #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+    pub struct StmtList<'a, A> {
+        /// The list of statements.
+        pub stmts: Vec<Stmt<'a, A>>,
+    }
+
+    impl<'a, A> StmtList<'a, A> {
+        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<'a, B> {
+            self.stmts
+                .into_iter()
+                .map(|stmt| stmt.filter_map_attr(f))
+                .collect()
+        }
+    }
+
+    impl<'a, A> IntoIterator for StmtList<'a, A> {
+        type Item = Stmt<'a, A>;
+        type IntoIter = std::vec::IntoIter<Self::Item>;
+
+        fn into_iter(self) -> Self::IntoIter {
+            self.stmts.into_iter()
+        }
+    }
+
+    impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
+        type Item = &'b Stmt<'a, A>;
+        type IntoIter = std::slice::Iter<'b, Stmt<'a, A>>;
+
+        fn into_iter(self) -> Self::IntoIter {
+            self.stmts.iter()
+        }
+    }
+
+    impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
+        fn from_iter<T>(iter: T) -> Self
+        where
+            T: IntoIterator<Item = Stmt<'a, A>>,
+        {
+            Self {
+                stmts: iter.into_iter().collect(),
+            }
+        }
+    }
+
+    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A> {
+        fn from(stmts: crate::ast::StmtList<'a, A>) -> Self {
+            let mut v = Vec::new();
+            for stmt in stmts {
+                match stmt {
+                    crate::ast::Stmt::NodeStmt(n) => {
+                        v.push(Stmt::NodeStmt(n));
+                    }
+                    crate::ast::Stmt::EdgeStmt(e) => {
+                        let edges: Vec<EdgeStmt<'a, A>> = e.into();
+                        for stmt in edges {
+                            v.push(Stmt::EdgeStmt(stmt));
+                        }
+                    }
+                    crate::ast::Stmt::AttrStmt(a) => {
+                        v.push(Stmt::AttrStmt(a));
+                    }
+                    crate::ast::Stmt::IDEq(s1, s2) => {
+                        v.push(Stmt::IDEq(s1, s2));
+                    }
+                    crate::ast::Stmt::Subgraph(graph) => {
+                        let stmts: StmtList<'a, A> = graph.stmts.into();
+                        for stmt in stmts {
+                            v.push(stmt)
+                        }
+                    }
+                }
+            }
+            Self { stmts: v }
+        }
+    }
+
+    /// A statement of the graph. This corresponds to the `stmt` non-terminal of the
+    /// grammar.
+    #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+    pub enum Stmt<'a, A> {
+        /// A node statement.
+        NodeStmt(NodeStmt<'a, A>),
+        /// An edge statement.
+        EdgeStmt(EdgeStmt<'a, A>),
+        /// An attribute statement.
+        AttrStmt(AttrStmt<'a, A>),
+        /// An alias statement.
+        IDEq(&'a str, &'a str),
+    }
+
+    impl<'a, A> Stmt<'a, A> {
+        /// Convert a statement with attributes of type `A` into a statement with
+        /// attributes of type `B`.
+        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+            match self {
+                Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
+                Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
+                Stmt::AttrStmt(attr) => Stmt::AttrStmt(attr.filter_map_attr(f)),
+                Stmt::IDEq(a, b) => Stmt::IDEq(a, b),
+            }
+        }
+
+        /// Returns true if `self` is a `NodeStmt` variant.
+        pub fn is_node_stmt(&self) -> bool {
+            if let Stmt::NodeStmt(_) = self {
+                true
+            } else {
+                false
+            }
+        }
+
+        /// Returns `Some(&node)` if `&self` if a `&NodeStmt(node)`, and `None`
+        /// otherwise.
+        pub fn get_node_ref(&self) -> Option<&NodeStmt<A>> {
+            if let Stmt::NodeStmt(node) = self {
+                Some(node)
+            } else {
+                None
+            }
+        }
+
+        /// Returns `Some(node)` if `self` if a `NodeStmt(node)`, and `None`
+        /// otherwise.
+        pub fn get_node(self) -> Option<NodeStmt<'a, A>> {
+            if let Stmt::NodeStmt(node) = self {
+                Some(node)
+            } else {
+                None
+            }
+        }
+
+        /// Returns true if `self` is a `EdgeStmt` variant.
+        pub fn is_edge_stmt(&self) -> bool {
+            if let Stmt::EdgeStmt(_) = self {
+                true
+            } else {
+                false
+            }
+        }
+
+        /// Returns `Some(&edge)` if `&self` if a `&EdgeStmt(edge)`, and `None`
+        /// otherwise.
+        pub fn get_edge_ref(&self) -> Option<&EdgeStmt<A>> {
+            if let Stmt::EdgeStmt(edge) = self {
+                Some(edge)
+            } else {
+                None
+            }
+        }
+
+        /// Returns `Some(edge)` if `self` if a `EdgeStmt(edge)`, and `None`
+        /// otherwise.
+        pub fn get_edge(self) -> Option<EdgeStmt<'a, A>> {
+            if let Stmt::EdgeStmt(edge) = self {
+                Some(edge)
+            } else {
+                None
+            }
+        }
+
+        /// Returns true if `self` is a `AttrStmt` variant.
+        pub fn is_attr_stmt(&self) -> bool {
+            if let Stmt::AttrStmt(_) = self {
+                true
+            } else {
+                false
+            }
+        }
+
+        /// Returns `Some(&attr)` if `&self` if a `&AttrStmt(attr)`, and `None`
+        /// otherwise.
+        pub fn get_attr_ref(&self) -> Option<&AttrStmt<A>> {
+            if let Stmt::AttrStmt(attr) = self {
+                Some(attr)
+            } else {
+                None
+            }
+        }
+
+        /// Returns `Some(attr)` if `self` if a `AttrStmt(attr)`, and `None`
+        /// otherwise.
+        pub fn get_attr(self) -> Option<AttrStmt<'a, A>> {
+            if let Stmt::AttrStmt(attr) = self {
+                Some(attr)
+            } else {
+                None
+            }
+        }
+
+        /// Returns true if `self` is a `IDEq` variant.
+        pub fn is_ideq_stmt(&self) -> bool {
+            if let Stmt::IDEq(..) = self {
+                true
+            } else {
+                false
+            }
+        }
+
+        /// Returns `Some((&id1, &id2))` if `&self` if a `&IDEq(id1, id2)` and `None`
+        /// otherwise.
+        pub fn get_ideq_ref(&self) -> Option<(&str, &str)> {
+            if let Stmt::IDEq(id1, id2) = self {
+                Some((id1, id2))
+            } else {
+                None
+            }
+        }
+    }
+
+    /// The description of an edge. This corresponds to the `edge_stmt` non-terminal
+    /// of the grammar.
+    #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+    pub struct EdgeStmt<'a, A> {
+        /// The origin of the edge.
+        pub from: NodeID<'a>,
+        /// The destination of the edge.
+        pub next: EdgeRHS<'a>,
+        /// The attributes of the edge.
+        pub attr: Option<AttrList<'a, A>>,
+    }
+
+    impl<'a, A> EdgeStmt<'a, A> {
+        fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+            EdgeStmt {
+                from: self.from,
+                next: self.next,
+                attr: self.attr.map(|a| a.filter_map_attr(f)),
+            }
+        }
+    }
+
+    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>> {
+        fn from(edge: crate::ast::EdgeStmt<'a, A>) -> Vec<EdgeStmt<'a, A>> {
+            let from = edge.from;
+            let next = edge.next;
+            let attr = edge.attr;
+
+            let mut v = Vec::new();
+
+            match (from, next.to) {
+                (Either::Left(node_from), Either::Left(node_to)) => v.push(EdgeStmt {
+                    from: node_from,
+                    next: EdgeRHS {
+                        to: node_to,
+                        next: None,
+                    },
+                    attr,
+                }),
+                _ => {}
+            }
+
+            v
+        }
+    }
+
+    /// The Right hand side of an edge description. This corresponds to the
+    /// `EdgeRHS` non-terminal of the grammar.
+    /// Notice that the grammar allows multiple EdgeRHS in sequence, to chain edges:
+    /// `A -> B -> C`.
+    /// Notice that, contrary to Ast::EdgeRHS, Ast::FlatGraph::EdgeRHS can not contain a subgraph.
+    #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+    pub struct EdgeRHS<'a> {
+        /// The identifier of the destination of the edge.
+        pub to: NodeID<'a>,
+        /// A possible chained RHS.
+        pub next: Option<Box<EdgeRHS<'a>>>,
     }
 }

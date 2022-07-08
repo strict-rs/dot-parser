@@ -10,9 +10,7 @@
 use std::collections::HashMap;
 use std::ops::AddAssign;
 
-use either::{Left, Right};
-
-use crate::ast::{
+use crate::ast::subgraph_free::{
     AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
 
@@ -69,11 +67,13 @@ impl<'a, A> Graph<'a, A> {
     }
 }
 
-impl<'a, A> From<AstGraph<'a, A>> for Graph<'a, A>
+impl<'a, A, G> From<G> for Graph<'a, A>
 where
+    G: Into<AstGraph<'a, A>>,
     A: Clone,
 {
-    fn from(graph: AstGraph<'a, A>) -> Self {
+    fn from(graph: G) -> Self {
+        let graph = graph.into();
         let mut attrs: Vec<AstAttrStmt<_>> = Vec::new();
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
@@ -345,21 +345,21 @@ impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {
     fn into(self) -> Vec<AttrStmt<A>> {
         match self {
             AstAttrStmt::Graph(list) => {
-                let alist: AList<'a, A> = list.into();
+                let alist: AList<A> = list.into();
                 alist
                     .into_iter()
                     .map(|attr| AttrStmt::Graph(attr.into()))
                     .collect()
             }
             AstAttrStmt::Node(list) => {
-                let alist: AList<'a, A> = list.into();
+                let alist: AList<A> = list.into();
                 alist
                     .into_iter()
                     .map(|attr| AttrStmt::Node(attr.into()))
                     .collect()
             }
             AstAttrStmt::Edge(list) => {
-                let alist: AList<'a, A> = list.into();
+                let alist: AList<A> = list.into();
                 alist
                     .into_iter()
                     .map(|attr| AttrStmt::Edge(attr.into()))
