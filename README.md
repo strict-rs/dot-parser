@@ -20,6 +20,21 @@ In you Rust source file (to be adapted depending on your needs):
 use dot_parser::*;
 ```
 
+Then, a file can be parsed using the `read_dot` method of `dot_parser::Ast::Graph`:
+
+```
+fn main() {
+	let file_content = std::fs::read_to_string("filename.dot");
+	let res = dot_parser::ast::Graph::read_dot(&file_content);
+	match res {
+		Ok(graph) =>
+			println!("{:#?}", graph),
+		Err(e) => 
+			println!("{}", e),
+	}
+}
+```
+
 ## Limitations
 
 The current version does not support subgraphs.
