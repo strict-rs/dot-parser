@@ -154,7 +154,9 @@ impl<'a, A> Node<'a, A> {
 /// A set of `Node`s.
 #[derive(Debug)]
 pub struct NodeSet<'a, A> {
-    set: HashMap<&'a str, Node<'a, A>>,
+    /// The set of nodes in the NodeSet. They are indexed by their identifier.
+    /// Note that this field being public is experimental.
+    pub set: HashMap<&'a str, Node<'a, A>>,
 }
 
 impl<'a, A> NodeSet<'a, A> {
