@@ -1,8 +1,8 @@
 [package]
 name = "dot-parser"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Martin Vassor<m.vassor@imperial.ac.uk"]
-edition = "2021"
+edition = "2022"
 description = "A parser for DOT/Graphviz files."
 readme = "README.md"
 keywords = ["graphviz", "dot", "parser", "graph"]
