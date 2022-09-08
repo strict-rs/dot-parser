@@ -110,7 +110,7 @@ where
 }
 
 /// A single node of the graph.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Node<'a, A> {
     /// The identifier of the node.
     pub id: &'a str,
@@ -154,7 +154,7 @@ impl<'a, A> Node<'a, A> {
 }
 
 /// A set of `Node`s.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NodeSet<'a, A> {
     /// The set of nodes in the NodeSet. They are indexed by their identifier.
     /// Note that this field being public is experimental.
@@ -196,7 +196,7 @@ where
 }
 
 /// A set of `Edge`s.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct EdgeSet<'a, A> {
     /// `Edge`s of the set.
     pub set: Vec<Edge<'a, A>>,
@@ -223,7 +223,7 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
 }
 
 /// A single edge of the graph.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Edge<'a, A> {
     /// The name of the origin of the edge.
     pub from: &'a str,
