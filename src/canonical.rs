@@ -297,7 +297,7 @@ where
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
 /// An `AttrStmt`, i.e. a statement that applies to either the whole graph, all
 /// edges, or all nodes. Note that, in a canonical graph, `AttrStmt`s contain a
 /// single statement.
