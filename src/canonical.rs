@@ -113,7 +113,7 @@ where
 #[derive(Debug, Clone)]
 pub struct Node<'a, A> {
     /// The identifier of the node.
-    pub id: &'a str,
+    pub id: String,
     /// The port of the node.
     pub port: Option<Port<'a>>,
     /// The attributes that apply to this node.
@@ -123,7 +123,7 @@ pub struct Node<'a, A> {
 impl<'a, A> From<NodeStmt<'a, A>> for Node<'a, A> {
     fn from(stmt: NodeStmt<'a, A>) -> Self {
         Node {
-            id: stmt.node.id,
+            id: stmt.node.id.to_string(),
             port: stmt.node.port,
             attr: stmt.attr.map(|list| list.into()).unwrap_or(AList::empty()),
         }
@@ -133,7 +133,7 @@ impl<'a, A> From<NodeStmt<'a, A>> for Node<'a, A> {
 impl<'a, A> From<&NodeID<'a>> for Node<'a, A> {
     fn from(node: &NodeID<'a>) -> Self {
         Node {
-            id: node.id,
+            id: node.id.to_string(),
             port: node.port,
             attr: AList::empty(),
         }
