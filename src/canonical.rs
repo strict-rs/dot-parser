@@ -18,7 +18,7 @@ use crate::ast::subgraph_free::{
 /// `Graph`, but that is more friendly to work with. For instance, in a `Graph`,
 /// attributes are most often given as a list of list of `Attr`, while in a
 /// `Graph`, the lists are flatten.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Graph<'a, A> {
     /// Specifies if the `Graph` is strict or not. A "strict" graph must not
     /// contain the same edge multiple times. Notice that, for undirected edge,
@@ -158,13 +158,13 @@ impl<'a, A> Node<'a, A> {
 pub struct NodeSet<'a, A> {
     /// The set of nodes in the NodeSet. They are indexed by their identifier.
     /// Note that this field being public is experimental.
-    pub set: HashMap<&'a str, Node<'a, A>>,
+    pub set: HashMap<String, Node<'a, A>>,
 }
 
 impl<'a, A> NodeSet<'a, A> {
-    fn insert_if_absent<'b>(&'b mut self, id: &'a str, or: Node<'a, A>) {
+    fn insert_if_absent<'b>(&'b mut self, id: String, or: Node<'a, A>) {
         // TODO: clarify what happens if id != or.id
-        if let None = self.set.get(id) {
+        if let None = self.set.get(&id) {
             self.set.insert(id, or);
         }
     }
@@ -189,7 +189,7 @@ where
     fn from(nodes: I) -> Self {
         let set: HashMap<_, _> = nodes
             .into_iter()
-            .map(|node| (node.node.id, node.into()))
+            .map(|node| (node.node.id.to_string(), node.into()))
             .collect();
         NodeSet { set }
     }
@@ -223,13 +223,13 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
 }
 
 /// A single edge of the graph.
-// TODO: replace &'a str by a reference to the relevant NodeID
-#[derive(Debug, Clone)]
+// TODO: replace Strings by a reference to the relevant NodeID
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Edge<'a, A> {
     /// The name of the origin of the edge.
-    pub from: &'a str,
+    pub from: String,
     /// The name of the destination of the edge.
-    pub to: &'a str,
+    pub to: String,
     /// A list of attributes that apply to this specific edge.
     pub attr: AList<'a, A>,
 }
@@ -263,12 +263,12 @@ where
             let from_id = from.id;
             let to_id = to.id;
 
-            nodes.insert_if_absent(from.id, (&from).into());
-            nodes.insert_if_absent(to.id, (&to).into());
+            nodes.insert_if_absent(from.id.to_string(), (&from).into());
+            nodes.insert_if_absent(to.id.to_string(), (&to).into());
 
             let edge = Edge {
-                from: from_id,
-                to: to_id,
+                from: from_id.to_string(),
+                to: to_id.to_string(),
                 attr: attr.clone(),
             };
 
