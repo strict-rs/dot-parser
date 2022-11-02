@@ -14,3 +14,7 @@ repository = "https://framagit.org/Bromind/dot-parser"
 pest = "*"
 pest_derive = "*"
 either = "*"
+
+[features]
+default = []
+display = []

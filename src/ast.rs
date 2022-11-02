@@ -11,6 +11,8 @@ use std::iter::FromIterator;
 use std::marker::PhantomData;
 
 use std::collections::HashSet;
+#[cfg(feature = "display")]
+use std::fmt::{Formatter, Display};
 
 mod parser {
     use pest_derive::Parser;
@@ -479,6 +481,18 @@ pub struct AList<'a, A = (&'a str, &'a str)> {
     /// The attributes in the list.
     pub elems: Vec<A>,
     _p: PhantomData<&'a ()>,
+}
+
+
+#[cfg(feature = "display")]
+impl <A> Display for AList<'_, A>
+where A: Display {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        for attr in &self.elems {
+            write!(f, "{}; ", attr)?;
+        }
+        Ok(())
+    }
 }
 
 impl<'a> AList<'a> {

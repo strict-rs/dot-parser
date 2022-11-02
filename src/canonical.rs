@@ -10,6 +10,9 @@
 use std::collections::HashMap;
 use std::ops::AddAssign;
 
+#[cfg(feature = "display")]
+use std::fmt::{Display, Formatter};
+
 use crate::ast::subgraph_free::{
     AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
@@ -34,6 +37,35 @@ pub struct Graph<'a, A> {
     pub nodes: NodeSet<'a, A>,
     /// The edges of the graph.
     pub edges: EdgeSet<'a, A>,
+}
+
+#[cfg(feature = "display")]
+impl <A> Display for Graph<'_, A>
+where A: Display {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        if self.strict {
+            write!(f, "strict ")?;
+        }
+        if self.is_digraph {
+            write!(f, "digraph ")?;
+        } else {
+            write!(f, "graph ")?;
+        }
+        if let Some(name) = self.name {
+            write!(f, "{}", name)?;
+        }
+
+        write!(f, "{{\n")?;
+        for stmt in &self.attr {
+            write!(f, "{}\n", stmt)?;
+        }
+
+        write!(f, "{}", self.nodes)?;
+        write!(f, "{}", self.edges)?;
+        write!(f, "}}\n")?;
+
+        Result::Ok(())
+    }
 }
 
 impl<'a, A> Graph<'a, A> {
@@ -153,6 +185,21 @@ impl<'a, A> Node<'a, A> {
     }
 }
 
+#[cfg(feature = "display")]
+impl <A> Display for Node<'_, A>
+where A: Display,
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "\"{}\" ", self.id)?;
+        if let Some(port) = self.port {
+            todo!()
+        }
+        write!(f, "[{}]", self.attr)?;
+
+        Ok(())
+    }
+}
+
 /// A set of `Node`s.
 #[derive(Debug, Clone)]
 pub struct NodeSet<'a, A> {
@@ -195,6 +242,19 @@ where
     }
 }
 
+#[cfg(feature = "display")]
+impl <A> Display for NodeSet<'_, A>
+where A: Display,
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        for (_, node) in &self.set {
+            write!(f, "{}\n", node)?;
+        }
+
+        Ok(())
+    }
+}
+
 /// A set of `Edge`s.
 #[derive(Debug, Clone)]
 pub struct EdgeSet<'a, A> {
@@ -222,6 +282,18 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
     }
 }
 
+#[cfg(feature = "display")]
+impl <A> Display for EdgeSet<'_, A>
+where A: Display,
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        for edge in &self.set {
+            write!(f, "{}\n", edge)?;
+        }
+        Ok(())
+    }
+}
+
 /// A single edge of the graph.
 // TODO: replace Strings by a reference to the relevant NodeID
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -232,6 +304,15 @@ pub struct Edge<'a, A> {
     pub to: String,
     /// A list of attributes that apply to this specific edge.
     pub attr: AList<'a, A>,
+}
+
+#[cfg(feature = "display")]
+impl <A> Display for Edge<'_, A>
+where A: Display,
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "\"{}\" -> \"{}\" [{}]", self.from, self.to, self.attr)
+    }
 }
 
 impl<'a, A> Edge<'a, A> {
@@ -366,6 +447,22 @@ impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {
                     .map(|attr| AttrStmt::Edge(attr.into()))
                     .collect()
             }
+        }
+    }
+}
+
+#[cfg(feature = "display")]
+impl <A> Display for AttrStmt<A>
+where A: Display,
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        match self {
+            AttrStmt::Graph(attr) =>
+                write!(f, "graph {}", attr),
+            AttrStmt::Edge(attr) =>
+                write!(f, "edge {}", attr),
+            AttrStmt::Node(attr) =>
+                write!(f, "node {}", attr),
         }
     }
 }
