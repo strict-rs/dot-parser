@@ -194,7 +194,9 @@ where A: Display,
         if let Some(port) = self.port {
             todo!()
         }
-        write!(f, "[{}]", self.attr)?;
+        if ! self.attr.is_empty() {
+            write!(f, "[{}]", self.attr)?;
+        }
 
         Ok(())
     }

@@ -533,6 +533,11 @@ impl<'a, A> AList<'a, A> {
             _p: PhantomData,
         }
     }
+
+    /// Returns `true` if the list of attributes is empty
+    pub(in crate) fn is_empty(&self) -> bool {
+        self.elems.is_empty()
+    }
 }
 
 impl<'a, A> FromIterator<A> for AList<'a, A> {
