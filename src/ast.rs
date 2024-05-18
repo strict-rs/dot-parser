@@ -542,13 +542,19 @@ pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
 
 impl<'a> EdgeStmt<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        // TODO: Accomodate possible subgraph for `from`
+        let rule = p.as_rule();
         let mut inners = p.into_inner();
-        let from = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let from = if let Rule::node_id = rule {
+            inners.next().map(|p| Either::Left(NodeID::parse(p).unwrap())).unwrap()
+        } else {
+            // p is necessarily a subgraph.
+            inners.next().map(|p| Either::Right(Subgraph::parse(p).unwrap())).unwrap()
+        };
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
+
         Ok(EdgeStmt {
-            from: Either::Left(from),
+            from,
             next,
             attr,
         })
@@ -615,17 +621,29 @@ pub struct EdgeRHS<'a, A> {
     pub next: Option<Box<EdgeRHS<'a, A>>>,
 }
 
-impl<'a, A> EdgeRHS<'a, A> {
+impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+        for inner in p.clone().into_inner() {
+            println!("{:?}", inner.as_rule());
+        }
         let mut inners = p.into_inner();
-        let to = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
+        let to_pair = inners.next().unwrap();
+        let to = if let Rule::node_id = to_pair.as_rule() {
+            Either::Left(NodeID::parse(to_pair).unwrap())
+        } else {
+            // p is necessarily a subgraph.
+            Either::Right(Subgraph::parse(to_pair).unwrap())
+        };
         let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
         Ok(EdgeRHS {
-            to: Either::Left(to),
+            to,
             next,
         })
     }
 
+}
+
+impl<'a, A> EdgeRHS<'a, A> {
     fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeRHS<'a, B> {
         let to = match self.to {
             Either::Left(node_id) => Either::Left(node_id),
@@ -728,13 +746,15 @@ pub struct Subgraph<'a, A = (&'a str, &'a str)> {
 impl<'a> Subgraph<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
         let mut inners = p.into_inner();
-        let inner = inners.next().unwrap();
+        let mut inner = inners.next().unwrap();
         let id = if let Rule::ident = inner.as_rule() {
-            Some(inner.as_str())
+            let id_str = inner.as_str();
+            inner = inners.next().unwrap();
+            Some(id_str)
         } else {
             None
         };
-        let stmts = StmtList::parse(inners.next().unwrap())?;
+        let stmts = StmtList::parse(inner)?;
         Ok(Subgraph { id, stmts })
     }
 }
