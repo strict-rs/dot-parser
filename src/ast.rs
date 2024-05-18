@@ -92,6 +92,11 @@ impl<'a, A> Graph<'a, A> {
             stmts: new_stmts,
         }
     }
+
+    /// Returns all `NodeID`s that appear in the graph.
+    fn get_node_ids(&self) -> Vec<NodeID<'a>> {
+        unimplemented!();
+    }
 }
 
 /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
@@ -833,6 +838,10 @@ impl CompassPt {
 
 pub mod subgraph_free {
     //! This module represents a flat graph, i.e. a graph without subgraph.
+    //! To flatten the graph, existing subgraphs are transformed into their individual nodes: e.g.
+    //! the statement `a -> { b c }` is transformed into two statements: `a -> b` and `a -> c`.
+    //! Edge attributes are copied: therefore, a graph can be flattened only if the attribute type
+    //! `A` implements `Copy`.
     pub use crate::ast::AList;
     pub use crate::ast::AttrList;
     pub use crate::ast::AttrStmt;
@@ -926,7 +935,9 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A> {
+    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A> 
+        where A: Clone
+    {
         fn from(stmts: crate::ast::StmtList<'a, A>) -> Self {
             let mut v = Vec::new();
             for stmt in stmts {
@@ -1113,26 +1124,47 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>> {
+    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>> 
+        where A: Clone
+    {
         fn from(edge: crate::ast::EdgeStmt<'a, A>) -> Vec<EdgeStmt<'a, A>> {
-            let from = edge.from;
-            let next = edge.next;
-            let attr = edge.attr;
-
+            let edges = edge.flatten();
             let mut v = Vec::new();
 
-            match (from, next.to) {
-                (Either::Left(node_from), Either::Left(node_to)) => v.push(EdgeStmt {
-                    from: node_from,
-                    next: EdgeRHS {
-                        to: node_to,
-                        next: None,
-                    },
-                    attr,
-                }),
-                _ => {}
-            }
+            for edge in edges {
+                // `edge` has just one destination (`edge.next.next` is `None`), as it comes from a
+                // "flattened" set of edges.
+                let from = edge.from;
+                let to = edge.next.to;
+                let attr = edge.attr;
 
+                let from_ids = match from {
+                    Either::Left(node_from) => vec![node_from],
+                    Either::Right(subgraph) => {
+                        subgraph.to_graph(false, false).get_node_ids()
+                    }
+                };
+
+                let to_ids = match to {
+                    Either::Left(node_from) => vec![node_from],
+                    Either::Right(subgraph) => {
+                        subgraph.to_graph(false, false).get_node_ids()
+                    }
+                };
+
+                for from in from_ids {
+                    for to in &to_ids {
+                        v.push(EdgeStmt {
+                            from,
+                            next: EdgeRHS {
+                                to: *to,
+                                next: None,
+                            },
+                            attr: attr.clone(),
+                        });
+                    }
+                }
+            }
             v
         }
     }
