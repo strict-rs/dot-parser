@@ -315,7 +315,14 @@ impl<'a, A> Stmt<'a, A> {
         }
     }
 
-    // TODO Add is_subgraph
+    /// Returns `true` if `self` is a `Subgraph` variant.
+    pub fn is_subgraph(&self) -> bool {
+        if let Stmt::Subgraph(..) = self {
+            true
+        } else {
+            false
+        }
+    }
 }
 
 /// An attribute statement. This corresponds to the rule `attr_stmt`
