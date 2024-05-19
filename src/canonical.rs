@@ -215,7 +215,7 @@ where
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         write!(f, "\"{}\" ", self.id)?;
         if let Some(port) = self.port {
-            todo!()
+            write!(f, "{}", port)?;
         }
         if !self.attr.is_empty() {
             write!(f, "[{}]", self.attr)?;

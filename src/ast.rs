@@ -987,6 +987,24 @@ impl<'a> Port<'a> {
     }
 }
 
+
+#[cfg(feature = "display")]
+impl Display for Port<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        match self {
+            Port::ID(name, Some(cpss)) => {
+                write!(f, ": {name} : {cpss}")
+            }
+            Port::ID(name, None) => {
+                write!(f, ": {name}")
+            }
+            Port::Compass(cpss) => {
+                write!(f, ": {}", cpss)
+            }
+        }
+    }
+}
+
 /// A subgraph. This corresponds to the `subgraph` non-terminal of the grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Subgraph<'a, A = (&'a str, &'a str)> {
@@ -1066,6 +1084,34 @@ pub enum CompassPt {
     C,
     /// An unspecified orientation
     Underscore,
+}
+
+#[cfg(feature = "display")]
+impl Display for CompassPt {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        match self {
+            CompassPt::N =>
+                write!(f, "n"),
+            CompassPt::NE =>
+                write!(f, "ne"),
+            CompassPt::E =>
+                write!(f, "e"),
+            CompassPt::SE =>
+                write!(f, "se"),
+            CompassPt::S =>
+                write!(f, "s"),
+            CompassPt::SW =>
+                write!(f, "sw"),
+            CompassPt::W =>
+                write!(f, "w"),
+            CompassPt::NW =>
+                write!(f, "nw"),
+            CompassPt::C =>
+                write!(f, "c"),
+            CompassPt::Underscore =>
+                write!(f, "_"),
+        }
+    }
 }
 
 impl CompassPt {
