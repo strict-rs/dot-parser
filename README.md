@@ -1,10 +1,10 @@
 # dot-parser
 
-This crate provides a parser for [dot files](https://www.graphviz.org/doc/info/lang.html).
-The implementation sticks closely to the formal grammar given by Graphviz. In
+This crate provides a parser for [dot files](https://www.graphviz.org/doc/info/lang.html), also known as Graphviz.
+The implementation *sticks closely* to the formal grammar given by Graphviz. In
 addition, we provide transformation functions (i.e. an equivalent of `flat_map`
-for lists) in order to manipulate graphs, as well as a cannonical representation
-of graphs, which removes subgraphs.
+for lists) in order to manipulate graphs, as well as a canonical representation
+of graphs, which flattens subgraphs and replaces edge statements with multiple right-hand sides with simple edge statements.
 
 ## Usage
 
@@ -14,13 +14,13 @@ In `Cargo.toml`:
 dot-parser = "*"
 ```
 
-In you Rust source file (to be adapted depending on your needs): 
+In your Rust source file (to be adapted depending on your needs): 
 
 ```
 use dot_parser::*;
 ```
 
-Then, a file can be parsed using the `read_dot` method of `dot_parser::Ast::Graph`:
+Then, a file can be parsed using the `read_dot` method of `dot_parser::ast::Graph`:
 
 ```
 fn main() {
@@ -35,16 +35,26 @@ fn main() {
 }
 ```
 
-## Limitations
+Dealing with `dot_parser::ast::Graph`s is quite unconvenient, as the
+representation sticks closely to the Graphviz grammar. Instead,
+`dot_parser::canonical::Graph`s are easier to work with. 
 
-The current version does not support subgraphs.
+```
+fn main() {
+	let file_content = std::fs::read_to_string("filename.dot");
+	let res = dot_parser::ast::Graph::read_dot(&file_content).unwrap();
+    let canonical = canonical::Graph::from(res);
+    println!("{:#?}", canonical);
+}
+```
 
 ## Acknowledgement
 
 This crate was written by 
-[Martin Vassor](mailto:m.vassor@imperial.ac.uk?subject=[dot-parser]), member of
-the [Mobility Reading Group](mrg.doc.ic.ac.uk/) at [Imperial College,
-London](https://www.imperial.ac.uk/).
+[Martin Vassor](mailto:martin@vassor.org?subject=[dot-parser]), member of
+the [Mobility Reading Group](mrg.cs.ox.ac.uk/) at the [University of
+Oxford](https://www.ox.ac.uk/) (formerly at [Imperial College,
+London](https://www.imperial.ac.uk/)).
 
 The work is supported by EPSRC
 [EP/T006544/1](https://gow.epsrc.ukri.org/NGBOViewGrant.aspx?GrantRef=EP/T006544/1),
