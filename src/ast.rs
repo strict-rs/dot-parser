@@ -111,7 +111,6 @@ pub struct Graph<'a, A = (&'a str, &'a str)> {
 
 impl<'a> Graph<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
-        println!("{:#?}", p);
         let mut inner = p.clone().into_inner();
         let mut strict = false;
         let mut name = None;
