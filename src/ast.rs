@@ -151,6 +151,8 @@ impl<'a> Graph<'a> {
         })
     }
 
+    // We can not control pest error size, and we don't expect to use intensively this function.
+    #[allow(clippy::result_large_err)]
     /// Read a graph from a DOT file.
     pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
         DotParser::parse(Rule::dotgraph, file).map(|mut p| match p.next() {
@@ -346,11 +348,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns true if `self` is a `NodeStmt` variant.
     pub fn is_node_stmt(&self) -> bool {
-        if let Stmt::NodeStmt(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, Stmt::NodeStmt(_))
     }
 
     /// Returns `Some(&node)` if `&self` if a `&NodeStmt(node)`, and `None`
@@ -375,11 +373,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns true if `self` is a `EdgeStmt` variant.
     pub fn is_edge_stmt(&self) -> bool {
-        if let Stmt::EdgeStmt(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, Stmt::EdgeStmt(_))
     }
 
     /// Returns `Some(&edge)` if `&self` if a `&EdgeStmt(edge)`, and `None`
@@ -404,11 +398,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns true if `self` is a `AttrStmt` variant.
     pub fn is_attr_stmt(&self) -> bool {
-        if let Stmt::AttrStmt(_) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, Stmt::AttrStmt(_))
     }
 
     /// Returns `Some(&attr)` if `&self` if a `&AttrStmt(attr)`, and `None`
@@ -433,11 +423,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns true if `self` is a `IDEq` variant.
     pub fn is_ideq_stmt(&self) -> bool {
-        if let Stmt::IDEq(..) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, Stmt::IDEq(..))
     }
 
     /// Returns `Some((&id1, &id2))` if `&self` if a `&IDEq(id1, id2)` and `None`
@@ -452,11 +438,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns `true` if `self` is a `Subgraph` variant.
     pub fn is_subgraph(&self) -> bool {
-        if let Stmt::Subgraph(..) = self {
-            true
-        } else {
-            false
-        }
+        matches!(self, Stmt::Subgraph(..))
     }
 
     /// Returns all `NodeID`s that appear in this statement.
@@ -600,7 +582,7 @@ impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
     type IntoIter = std::slice::Iter<'b, AList<'a, A>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&self.elems).iter()
+        self.elems.iter()
     }
 }
 
@@ -640,11 +622,7 @@ impl<'a> AList<'a> {
             .as_str();
         let mut tail = inners
             .next()
-            .map(|p| {
-                AList::parse(p)
-                    .map(|alist| alist.elems)
-                    .unwrap_or_default()
-            })
+            .map(|p| AList::parse(p).map(|alist| alist.elems).unwrap_or_default())
             .unwrap_or_default();
         v.push((id1, id2));
         v.append(&mut tail);
@@ -704,7 +682,7 @@ impl<'a, 'b, A> IntoIterator for &'b AList<'a, A> {
     type IntoIter = std::slice::Iter<'b, A>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&self.elems).iter()
+        self.elems.iter()
     }
 }
 
@@ -854,11 +832,7 @@ impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
                 ));
             }
         };
-        let next = inners
-            .next()
-            .map(EdgeRHS::parse)
-            .transpose()?
-            .map(Box::new);
+        let next = inners.next().map(EdgeRHS::parse).transpose()?.map(Box::new);
         Ok(EdgeRHS { to, next })
     }
 }
@@ -987,7 +961,6 @@ impl<'a> Port<'a> {
     }
 }
 
-
 #[cfg(feature = "display")]
 impl Display for Port<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
@@ -1047,7 +1020,7 @@ impl<'a, A> Subgraph<'a, A> {
         }
     }
 
-    fn to_graph(self, strict: bool, is_digraph: bool) -> Graph<'a, A> {
+    fn into_graph(self, strict: bool, is_digraph: bool) -> Graph<'a, A> {
         Graph {
             strict,
             is_digraph,
@@ -1090,26 +1063,16 @@ pub enum CompassPt {
 impl Display for CompassPt {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         match self {
-            CompassPt::N =>
-                write!(f, "n"),
-            CompassPt::NE =>
-                write!(f, "ne"),
-            CompassPt::E =>
-                write!(f, "e"),
-            CompassPt::SE =>
-                write!(f, "se"),
-            CompassPt::S =>
-                write!(f, "s"),
-            CompassPt::SW =>
-                write!(f, "sw"),
-            CompassPt::W =>
-                write!(f, "w"),
-            CompassPt::NW =>
-                write!(f, "nw"),
-            CompassPt::C =>
-                write!(f, "c"),
-            CompassPt::Underscore =>
-                write!(f, "_"),
+            CompassPt::N => write!(f, "n"),
+            CompassPt::NE => write!(f, "ne"),
+            CompassPt::E => write!(f, "e"),
+            CompassPt::SE => write!(f, "se"),
+            CompassPt::S => write!(f, "s"),
+            CompassPt::SW => write!(f, "sw"),
+            CompassPt::W => write!(f, "w"),
+            CompassPt::NW => write!(f, "nw"),
+            CompassPt::C => write!(f, "c"),
+            CompassPt::Underscore => write!(f, "_"),
         }
     }
 }
@@ -1337,11 +1300,7 @@ pub mod subgraph_free {
 
         /// Returns true if `self` is a `NodeStmt` variant.
         pub fn is_node_stmt(&self) -> bool {
-            if let Stmt::NodeStmt(_) = self {
-                true
-            } else {
-                false
-            }
+            matches!(self, Stmt::NodeStmt(_))
         }
 
         /// Returns `Some(&node)` if `&self` if a `&NodeStmt(node)`, and `None`
@@ -1366,11 +1325,7 @@ pub mod subgraph_free {
 
         /// Returns true if `self` is a `EdgeStmt` variant.
         pub fn is_edge_stmt(&self) -> bool {
-            if let Stmt::EdgeStmt(_) = self {
-                true
-            } else {
-                false
-            }
+            matches!(self, Stmt::EdgeStmt(_))
         }
 
         /// Returns `Some(&edge)` if `&self` if a `&EdgeStmt(edge)`, and `None`
@@ -1395,11 +1350,7 @@ pub mod subgraph_free {
 
         /// Returns true if `self` is a `AttrStmt` variant.
         pub fn is_attr_stmt(&self) -> bool {
-            if let Stmt::AttrStmt(_) = self {
-                true
-            } else {
-                false
-            }
+            matches!(self, Stmt::AttrStmt(_))
         }
 
         /// Returns `Some(&attr)` if `&self` if a `&AttrStmt(attr)`, and `None`
@@ -1424,11 +1375,7 @@ pub mod subgraph_free {
 
         /// Returns true if `self` is a `IDEq` variant.
         pub fn is_ideq_stmt(&self) -> bool {
-            if let Stmt::IDEq(..) = self {
-                true
-            } else {
-                false
-            }
+            matches!(self, Stmt::IDEq(..))
         }
 
         /// Returns `Some((&id1, &id2))` if `&self` if a `&IDEq(id1, id2)` and `None`
@@ -1481,12 +1428,12 @@ pub mod subgraph_free {
 
                 let from_ids = match from {
                     Either::Left(node_from) => HashSet::from_iter([node_from]),
-                    Either::Right(subgraph) => subgraph.to_graph(false, false).get_node_ids(),
+                    Either::Right(subgraph) => subgraph.into_graph(false, false).get_node_ids(),
                 };
 
                 let to_ids = match to {
                     Either::Left(node_from) => HashSet::from_iter([node_from]),
-                    Either::Right(subgraph) => subgraph.to_graph(false, false).get_node_ids(),
+                    Either::Right(subgraph) => subgraph.into_graph(false, false).get_node_ids(),
                 };
 
                 for from in from_ids {
