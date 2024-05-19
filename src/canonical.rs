@@ -125,11 +125,10 @@ where
         let edges: EdgeSet<A> = (edges, &mut nodes).into();
         let attr: Vec<AttrStmt<A>> = attrs
             .into_iter()
-            .map(|stmt: AstAttrStmt<_>| {
+            .flat_map(|stmt: AstAttrStmt<_>| {
                 let attr_l: Vec<AttrStmt<A>> = stmt.into();
                 attr_l
             })
-            .flatten()
             .collect();
 
         Graph {
@@ -236,7 +235,7 @@ pub struct NodeSet<'a, A> {
 impl<'a, A> NodeSet<'a, A> {
     fn insert_if_absent<'b>(&'b mut self, id: String, or: Node<'a, A>) {
         // TODO: clarify what happens if id != or.id
-        if let None = self.set.get(&id) {
+        if self.set.get(&id).is_none() {
             self.set.insert(id, or);
         }
     }
@@ -383,7 +382,7 @@ where
 
             set.push(edge);
 
-            if let None = rhs.next {
+            if rhs.next.is_none() {
                 return EdgeSet { set };
             }
             from = to;
@@ -427,52 +426,40 @@ impl<A> AttrStmt<A> {
     {
         match self {
             AttrStmt::Graph(a) => {
-                if let Some(b) = f(a) {
-                    Some(AttrStmt::Graph(b))
-                } else {
-                    None
-                }
+                f(a).map(AttrStmt::Graph)
             }
             AttrStmt::Node(a) => {
-                if let Some(b) = f(a) {
-                    Some(AttrStmt::Node(b))
-                } else {
-                    None
-                }
+                f(a).map(AttrStmt::Node)
             }
             AttrStmt::Edge(a) => {
-                if let Some(b) = f(a) {
-                    Some(AttrStmt::Edge(b))
-                } else {
-                    None
-                }
+                f(a).map(AttrStmt::Edge)
             }
         }
     }
 }
 
-impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {
-    fn into(self) -> Vec<AttrStmt<A>> {
-        match self {
+impl<'a, A> From<AstAttrStmt<'a, A>> for Vec<AttrStmt<A>> {
+    fn from(val: AstAttrStmt<'a, A>) -> Self {
+        match val {
             AstAttrStmt::Graph(list) => {
                 let alist: AList<A> = list.into();
                 alist
                     .into_iter()
-                    .map(|attr| AttrStmt::Graph(attr.into()))
+                    .map(|attr| AttrStmt::Graph(attr))
                     .collect()
             }
             AstAttrStmt::Node(list) => {
                 let alist: AList<A> = list.into();
                 alist
                     .into_iter()
-                    .map(|attr| AttrStmt::Node(attr.into()))
+                    .map(|attr| AttrStmt::Node(attr))
                     .collect()
             }
             AstAttrStmt::Edge(list) => {
                 let alist: AList<A> = list.into();
                 alist
                     .into_iter()
-                    .map(|attr| AttrStmt::Edge(attr.into()))
+                    .map(|attr| AttrStmt::Edge(attr))
                     .collect()
             }
         }

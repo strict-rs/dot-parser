@@ -230,7 +230,7 @@ impl<'a, A> StmtList<'a, A> {
     fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
         let mut hs = HashSet::new();
         for stmt in self {
-            hs = hs.union(&stmt.get_node_ids()).map(|r| *r).collect();
+            hs = hs.union(&stmt.get_node_ids()).copied().collect();
         }
         hs
     }
@@ -298,9 +298,9 @@ impl<'a> Stmt<'a> {
                 ],
             ))?;
         match inner.as_rule() {
-            Rule::node_stmt => NodeStmt::parse(inner).map(|p| Stmt::NodeStmt(p)),
-            Rule::edge_stmt => EdgeStmt::parse(inner).map(|p| Stmt::EdgeStmt(p)),
-            Rule::attr_stmt => AttrStmt::parse(inner).map(|p| Stmt::AttrStmt(p)),
+            Rule::node_stmt => NodeStmt::parse(inner).map(Stmt::NodeStmt),
+            Rule::edge_stmt => EdgeStmt::parse(inner).map(Stmt::EdgeStmt),
+            Rule::attr_stmt => AttrStmt::parse(inner).map(Stmt::AttrStmt),
             Rule::id_eq => {
                 let mut inners = inner.into_inner();
                 let id1 = inners
@@ -313,7 +313,7 @@ impl<'a> Stmt<'a> {
                     .as_str();
                 Ok(Stmt::IDEq(id1, id2))
             }
-            Rule::subgraph => Subgraph::parse(inner).map(|p| Stmt::Subgraph(p)),
+            Rule::subgraph => Subgraph::parse(inner).map(Stmt::Subgraph),
             other => {
                 let error = ParseError::expect_rule(
                     vec![
@@ -542,9 +542,9 @@ impl<'a> AttrList<'a> {
             .map(|p| {
                 AttrList::parse(p)
                     .map(|alist| alist.elems)
-                    .unwrap_or(Vec::new())
+                    .unwrap_or_default()
             })
-            .unwrap_or(Vec::new());
+            .unwrap_or_default();
         v.push(alist);
         v.append(&mut tail);
 
@@ -600,7 +600,7 @@ impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
     type IntoIter = std::slice::Iter<'b, AList<'a, A>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&self.elems).into_iter()
+        (&self.elems).iter()
     }
 }
 
@@ -643,9 +643,9 @@ impl<'a> AList<'a> {
             .map(|p| {
                 AList::parse(p)
                     .map(|alist| alist.elems)
-                    .unwrap_or(Vec::new())
+                    .unwrap_or_default()
             })
-            .unwrap_or(Vec::new());
+            .unwrap_or_default();
         v.push((id1, id2));
         v.append(&mut tail);
 
@@ -704,7 +704,7 @@ impl<'a, 'b, A> IntoIterator for &'b AList<'a, A> {
     type IntoIter = std::slice::Iter<'b, A>;
 
     fn into_iter(self) -> Self::IntoIter {
-        (&self.elems).into_iter()
+        (&self.elems).iter()
     }
 }
 
@@ -752,10 +752,10 @@ impl<'a> EdgeStmt<'a> {
         };
         let next = inners
             .next()
-            .map(|p| EdgeRHS::parse(p))
+            .map(EdgeRHS::parse)
             .transpose()?
             .ok_or(ParseError::missing_pair(p, vec![Rule::edge_rhs]))?;
-        let attr = inners.next().map(|p| AttrList::parse(p)).transpose()?;
+        let attr = inners.next().map(AttrList::parse).transpose()?;
 
         Ok(EdgeStmt { from, next, attr })
     }
@@ -815,7 +815,7 @@ impl<'a, A> EdgeStmt<'a, A> {
                 nexts.insert(*node_id);
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).map(|r| *r).collect();
+                return nexts.union(&subgraph.get_node_ids()).copied().collect();
             }
         };
         nexts
@@ -856,9 +856,9 @@ impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
         };
         let next = inners
             .next()
-            .map(|p| EdgeRHS::parse(p))
+            .map(EdgeRHS::parse)
             .transpose()?
-            .map(|rhs| Box::new(rhs));
+            .map(Box::new);
         Ok(EdgeRHS { to, next })
     }
 }
@@ -880,13 +880,13 @@ impl<'a, A> EdgeRHS<'a, A> {
             .next
             .as_ref()
             .map(|n| n.get_node_ids())
-            .unwrap_or(HashSet::new());
+            .unwrap_or_default();
         match &self.to {
             Either::Left(node_id) => {
                 nexts.insert(*node_id);
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).map(|r| *r).collect();
+                return nexts.union(&subgraph.get_node_ids()).copied().collect();
             }
         };
         nexts
@@ -908,10 +908,10 @@ impl<'a> NodeStmt<'a> {
         let mut inners = p.clone().into_inner();
         let node = inners
             .next()
-            .map(|p| NodeID::parse(p))
+            .map(NodeID::parse)
             .transpose()?
             .ok_or(ParseError::missing_pair(p, vec![Rule::node_id]))?;
-        let attr = inners.next().map(|p| AttrList::parse(p)).transpose()?;
+        let attr = inners.next().map(AttrList::parse).transpose()?;
         Ok(NodeStmt { node, attr })
     }
 }
@@ -952,7 +952,7 @@ impl<'a> NodeID<'a> {
             .next()
             .ok_or(ParseError::missing_pair(p, vec![Rule::node_id]))?
             .as_str();
-        let port = inners.next().map(|p| Port::parse(p)).transpose()?;
+        let port = inners.next().map(Port::parse).transpose()?;
         Ok(NodeID { id, port })
     }
 }
