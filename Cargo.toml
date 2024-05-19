@@ -1,7 +1,7 @@
 [package]
 name = "dot-parser"
-version = "0.1.1"
-authors = ["Martin Vassor<m.vassor@imperial.ac.uk"]
+version = "1.0.0-alpha"
+authors = ["Martin Vassor<martin@vassor.org>"]
 edition = "2021"
 description = "This library provides a parser for the DOT/Graphviz graph description language, as well as useful functions to transform those graphs."
 readme = "README.md"
