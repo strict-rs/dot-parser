@@ -6,12 +6,11 @@ use pest::iterators::Pair;
 use pest::Parser;
 
 use either::Either;
-
+use std::collections::HashSet;
+use std::error::Error;
 use std::iter::FromIterator;
 use std::marker::PhantomData;
 
-use std::collections::HashSet;
-#[cfg(feature = "display")]
 use std::fmt::{Display, Formatter};
 
 mod parser {
@@ -24,6 +23,72 @@ mod parser {
 
 use self::parser::DotParser;
 use self::parser::Rule;
+
+/// This enum type contains errors that can occur when using a DotParser. In principle, those
+/// errors should never occur, as all parsing error should be caught by DotParser::parse.
+/// Therefore, if such error occurs, it is a bug, probably a missing feature.
+#[derive(Debug)]
+pub enum ParseError<'a> {
+    /// This variant represents the case where we expect one of several rules, but we actually find
+    /// another.
+    ExpectRule {
+        /// The list of accepted `Rule`s.
+        expect: Vec<Rule>,
+        /// The `Rule` actually found.
+        found: Rule,
+    },
+    /// This variant represents the case where we expect a `Pair` but none is present.
+    MissingPair {
+        /// The parent pair, i.e. the one that terminates too early.
+        parent: Pair<'a, Rule>,
+        /// The missing pair should have one of the `Rule` in `expect`.
+        expect: Vec<Rule>,
+    },
+}
+
+impl<'a> ParseError<'a> {
+    fn expect_rule(expect: Vec<Rule>, found: Rule) -> Self {
+        ParseError::ExpectRule { expect, found }
+    }
+
+    fn missing_pair(parent: Pair<'a, Rule>, expect: Vec<Rule>) -> Self {
+        ParseError::MissingPair { parent, expect }
+    }
+}
+
+impl Display for ParseError<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        match self {
+            ParseError::ExpectRule { expect, found } => {
+                let expected = expect
+                    .iter()
+                    .fold(String::new(), |acc, r| format!("{}\"{:?}\", ", acc, r));
+                write!(
+                    f,
+                    "Expect one rule of {}but \"{:?}\" found.",
+                    expected, found
+                )?;
+            }
+            ParseError::MissingPair { parent, expect } => {
+                let mut expected = expect
+                    .iter()
+                    .fold(String::new(), |acc, r| format!("{}\"{:?}\", ", acc, r));
+                // Removing the final ", "
+                expected.pop();
+                expected.pop();
+                write!(
+                    f,
+                    "The Pair:\n{}\nterminates early. Expected one of {}.",
+                    parent.as_str(),
+                    expected
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Error for ParseError<'_> {}
 
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
@@ -45,26 +110,40 @@ pub struct Graph<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> Graph<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inner = p.into_inner();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        println!("{:#?}", p);
+        let mut inner = p.clone().into_inner();
         let mut strict = false;
         let mut name = None;
-        let mut pair = inner.next().unwrap();
+        let mut pair = inner.next().ok_or(ParseError::missing_pair(
+            p.clone(),
+            vec![Rule::strict, Rule::digraph, Rule::graph],
+        ))?;
         if let Rule::strict = pair.as_rule() {
             strict = true;
-            pair = inner.next().unwrap();
+            pair = inner.next().ok_or(ParseError::missing_pair(
+                p.clone(),
+                vec![Rule::digraph, Rule::graph],
+            ))?;
         }
         let is_digraph = match pair.as_rule() {
             Rule::digraph => true,
             Rule::graph => false,
-            _ => return Err(()),
+            r => {
+                return Err(ParseError::expect_rule(vec![Rule::digraph, Rule::graph], r));
+            }
         };
-        pair = inner.next().unwrap();
+        pair = inner.next().ok_or(ParseError::missing_pair(
+            p.clone(),
+            vec![Rule::ident, Rule::stmt_list],
+        ))?;
         if let Rule::ident = pair.as_rule() {
             name = Some(pair.as_str());
-            pair = inner.next().unwrap();
+            pair = inner
+                .next()
+                .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::stmt_list]))?;
         }
-        let stmts = StmtList::parse(pair).unwrap();
+        let stmts = StmtList::parse(pair)?;
         Ok(Graph {
             strict,
             is_digraph,
@@ -75,7 +154,15 @@ impl<'a> Graph<'a> {
 
     /// Read a graph from a DOT file.
     pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
-        DotParser::parse(Rule::dotgraph, file).map(|mut p| Graph::parse(p.next().unwrap()).unwrap())
+        DotParser::parse(Rule::dotgraph, file).map(|mut p| match p.next() {
+            None => {
+                panic!("The toplevel `Pairs` is empty.")
+            }
+            Some(pair) => match Graph::parse(pair) {
+                Ok(g) => g,
+                Err(e) => panic!("{}", e),
+            },
+        })
     }
 }
 
@@ -113,15 +200,18 @@ pub struct StmtList<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> StmtList<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut stmts = Vec::new();
         let mut inner = p.into_inner();
         match inner.next() {
             None => {}
             Some(stmt) => {
-                let tail = inner.next().unwrap();
-                let mut tail = StmtList::parse(tail).unwrap();
-                let stmt = Stmt::parse(stmt).unwrap();
+                let tail = inner.next().ok_or(ParseError::missing_pair(
+                    stmt.clone(),
+                    vec![Rule::stmt_list],
+                ))?;
+                let mut tail = StmtList::parse(tail)?;
+                let stmt = Stmt::parse(stmt)?;
                 stmts.push(stmt);
                 stmts.append(&mut tail.stmts);
             }
@@ -193,22 +283,50 @@ pub enum Stmt<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> Stmt<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let inner = p.into_inner().next().unwrap();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let inner = p
+            .clone()
+            .into_inner()
+            .next()
+            .ok_or(ParseError::missing_pair(
+                p.clone(),
+                vec![
+                    Rule::node_stmt,
+                    Rule::edge_stmt,
+                    Rule::attr_stmt,
+                    Rule::id_eq,
+                    Rule::subgraph,
+                ],
+            ))?;
         match inner.as_rule() {
             Rule::node_stmt => NodeStmt::parse(inner).map(|p| Stmt::NodeStmt(p)),
             Rule::edge_stmt => EdgeStmt::parse(inner).map(|p| Stmt::EdgeStmt(p)),
             Rule::attr_stmt => AttrStmt::parse(inner).map(|p| Stmt::AttrStmt(p)),
             Rule::id_eq => {
                 let mut inners = inner.into_inner();
-                let id1 = inners.next().unwrap().as_str();
-                let id2 = inners.next().unwrap().as_str();
+                let id1 = inners
+                    .next()
+                    .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
+                    .as_str();
+                let id2 = inners
+                    .next()
+                    .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
+                    .as_str();
                 Ok(Stmt::IDEq(id1, id2))
             }
             Rule::subgraph => Subgraph::parse(inner).map(|p| Stmt::Subgraph(p)),
             other => {
-                println!("{:#?}", other);
-                Err(())
+                let error = ParseError::expect_rule(
+                    vec![
+                        Rule::node_stmt,
+                        Rule::edge_stmt,
+                        Rule::attr_stmt,
+                        Rule::id_eq,
+                        Rule::subgraph,
+                    ],
+                    other,
+                );
+                Err(error)
             }
         }
     }
@@ -366,15 +484,27 @@ pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> AttrStmt<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let kind = inners.next().unwrap().as_rule();
-        let attr = AttrList::parse(inners.next().unwrap()).unwrap();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let kind = inners
+            .next()
+            .ok_or(ParseError::missing_pair(
+                p.clone(),
+                vec![Rule::graph, Rule::node, Rule::edge],
+            ))?
+            .as_rule();
+        let attr_list_pair = inners
+            .next()
+            .ok_or(ParseError::missing_pair(p, vec![Rule::attr_list]))?;
+        let attr = AttrList::parse(attr_list_pair)?;
         match kind {
             Rule::graph => Ok(AttrStmt::Graph(attr)),
             Rule::node => Ok(AttrStmt::Node(attr)),
             Rule::edge => Ok(AttrStmt::Edge(attr)),
-            _ => Err(()),
+            r => Err(ParseError::expect_rule(
+                vec![Rule::graph, Rule::node, Rule::edge],
+                r,
+            )),
         }
     }
 }
@@ -401,10 +531,13 @@ pub struct AttrList<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> AttrList<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut v: Vec<AList<'a>> = Vec::new();
-        let mut inners = p.into_inner();
-        let alist = AList::parse(inners.next().unwrap()).unwrap();
+        let mut inners = p.clone().into_inner();
+        let alist_pair = inners
+            .next()
+            .ok_or(ParseError::missing_pair(p, vec![Rule::a_list]))?;
+        let alist = AList::parse(alist_pair)?;
         let mut tail = inners
             .next()
             .map(|p| {
@@ -495,11 +628,17 @@ where
 }
 
 impl<'a> AList<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut v = Vec::new();
-        let mut inners = p.into_inner();
-        let id1 = inners.next().unwrap().as_str();
-        let id2 = inners.next().unwrap().as_str();
+        let mut inners = p.clone().into_inner();
+        let id1 = inners
+            .next()
+            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
+            .as_str();
+        let id2 = inners
+            .next()
+            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
+            .as_str();
         let mut tail = inners
             .next()
             .map(|p| {
@@ -595,18 +734,29 @@ pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> EdgeStmt<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let from_pair = inners.next().unwrap();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let from_pair = inners.next().ok_or(ParseError::missing_pair(
+            p.clone(),
+            vec![Rule::node_id, Rule::subgraph],
+        ))?;
         let rule = from_pair.as_rule();
-        let from = if let Rule::node_id = rule {
-            Either::Left(NodeID::parse(from_pair)?)
-        } else {
-            // p is necessarily a subgraph.
-            Either::Right(Subgraph::parse(from_pair)?)
+        let from = match rule {
+            Rule::node_id => Either::Left(NodeID::parse(from_pair)?),
+            Rule::subgraph => Either::Right(Subgraph::parse(from_pair)?),
+            r => {
+                return Err(ParseError::expect_rule(
+                    vec![Rule::node_id, Rule::subgraph],
+                    r,
+                ));
+            }
         };
-        let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
-        let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
+        let next = inners
+            .next()
+            .map(|p| EdgeRHS::parse(p))
+            .transpose()?
+            .ok_or(ParseError::missing_pair(p, vec![Rule::edge_rhs]))?;
+        let attr = inners.next().map(|p| AttrList::parse(p)).transpose()?;
 
         Ok(EdgeStmt { from, next, attr })
     }
@@ -686,16 +836,30 @@ pub struct EdgeRHS<'a, A> {
 }
 
 impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let to_pair = inners.next().unwrap();
-        let to = if let Rule::node_id = to_pair.as_rule() {
-            Either::Left(NodeID::parse(to_pair).unwrap())
-        } else {
-            // p is necessarily a subgraph.
-            Either::Right(Subgraph::parse(to_pair).unwrap())
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let to_pair = inners.next().ok_or(ParseError::missing_pair(
+            p,
+            vec![Rule::node_id, Rule::subgraph],
+        ))?;
+        let to = match to_pair.as_rule() {
+            Rule::node_id => Either::Left(NodeID::parse(to_pair)?),
+            Rule::subgraph => {
+                // p is necessarily a subgraph.
+                Either::Right(Subgraph::parse(to_pair)?)
+            }
+            r => {
+                return Err(ParseError::expect_rule(
+                    vec![Rule::node_id, Rule::subgraph],
+                    r,
+                ));
+            }
         };
-        let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
+        let next = inners
+            .next()
+            .map(|p| EdgeRHS::parse(p))
+            .transpose()?
+            .map(|rhs| Box::new(rhs));
         Ok(EdgeRHS { to, next })
     }
 }
@@ -741,10 +905,14 @@ pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> NodeStmt<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let node = inners.next().map(|p| NodeID::parse(p).unwrap()).unwrap();
-        let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let node = inners
+            .next()
+            .map(|p| NodeID::parse(p))
+            .transpose()?
+            .ok_or(ParseError::missing_pair(p, vec![Rule::node_id]))?;
+        let attr = inners.next().map(|p| AttrList::parse(p)).transpose()?;
         Ok(NodeStmt { node, attr })
     }
 }
@@ -779,10 +947,13 @@ pub struct NodeID<'a> {
 }
 
 impl<'a> NodeID<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let id = inners.next().unwrap().as_str();
-        let port = inners.next().map(|p| Port::parse(p).unwrap());
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let id = inners
+            .next()
+            .ok_or(ParseError::missing_pair(p, vec![Rule::node_id]))?
+            .as_str();
+        let port = inners.next().map(|p| Port::parse(p)).transpose()?;
         Ok(NodeID { id, port })
     }
 }
@@ -797,17 +968,22 @@ pub enum Port<'a> {
 }
 
 impl<'a> Port<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let inner = inners.next().unwrap();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let inner = inners.next().ok_or(ParseError::missing_pair(
+            p,
+            vec![Rule::compass_pt, Rule::ident],
+        ))?;
         match inner.as_rule() {
-            Rule::compass_pt => Ok(Port::Compass(CompassPt::parse(inner).unwrap())),
+            Rule::compass_pt => Ok(Port::Compass(CompassPt::parse(inner)?)),
             Rule::ident => {
-                let comp_pair = inners.next();
-                let opt_comp = comp_pair.map(|p| CompassPt::parse(p).unwrap());
+                let opt_comp = inners.next().map(|p| CompassPt::parse(p)).transpose()?;
                 Ok(Port::ID(inner.as_str(), opt_comp))
             }
-            _ => Err(()),
+            r => Err(ParseError::expect_rule(
+                vec![Rule::compass_pt, Rule::ident],
+                r,
+            )),
         }
     }
 }
@@ -822,12 +998,17 @@ pub struct Subgraph<'a, A = (&'a str, &'a str)> {
 }
 
 impl<'a> Subgraph<'a> {
-    fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let mut inners = p.into_inner();
-        let mut inner = inners.next().unwrap();
+    fn parse(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inners = p.clone().into_inner();
+        let mut inner = inners.next().ok_or(ParseError::missing_pair(
+            p.clone(),
+            vec![Rule::ident, Rule::stmt_list],
+        ))?;
         let id = if let Rule::ident = inner.as_rule() {
             let id_str = inner.as_str();
-            inner = inners.next().unwrap();
+            inner = inners
+                .next()
+                .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::stmt_list]))?;
             Some(id_str)
         } else {
             None
@@ -889,8 +1070,28 @@ pub enum CompassPt {
 }
 
 impl CompassPt {
-    fn parse(p: Pair<Rule>) -> Result<Self, ()> {
-        match p.into_inner().next().unwrap().as_rule() {
+    fn parse(p: Pair<Rule>) -> Result<Self, ParseError<'_>> {
+        match p
+            .clone()
+            .into_inner()
+            .next()
+            .ok_or(ParseError::missing_pair(
+                p,
+                vec![
+                    Rule::n,
+                    Rule::ne,
+                    Rule::e,
+                    Rule::se,
+                    Rule::s,
+                    Rule::sw,
+                    Rule::w,
+                    Rule::nw,
+                    Rule::c,
+                    Rule::underscore,
+                ],
+            ))?
+            .as_rule()
+        {
             Rule::n => Ok(CompassPt::N),
             Rule::ne => Ok(CompassPt::NE),
             Rule::e => Ok(CompassPt::E),
@@ -901,7 +1102,21 @@ impl CompassPt {
             Rule::nw => Ok(CompassPt::NW),
             Rule::c => Ok(CompassPt::C),
             Rule::underscore => Ok(CompassPt::Underscore),
-            _ => Err(()),
+            r => Err(ParseError::expect_rule(
+                vec![
+                    Rule::n,
+                    Rule::ne,
+                    Rule::e,
+                    Rule::se,
+                    Rule::s,
+                    Rule::sw,
+                    Rule::w,
+                    Rule::nw,
+                    Rule::c,
+                    Rule::underscore,
+                ],
+                r,
+            )),
         }
     }
 }
