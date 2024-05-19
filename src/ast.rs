@@ -10,6 +10,8 @@ use either::Either;
 use std::iter::FromIterator;
 use std::marker::PhantomData;
 
+use std::collections::HashSet;
+
 mod parser {
     use pest_derive::Parser;
 
@@ -94,8 +96,10 @@ impl<'a, A> Graph<'a, A> {
     }
 
     /// Returns all `NodeID`s that appear in the graph.
-    fn get_node_ids(&self) -> Vec<NodeID<'a>> {
-        unimplemented!();
+    fn get_node_ids(self) -> HashSet<NodeID<'a>> 
+    {
+        let clone = self.stmts;
+        clone.get_node_ids()
     }
 }
 
@@ -131,6 +135,15 @@ impl<'a, A> StmtList<'a, A> {
             .into_iter()
             .map(|stmt| stmt.filter_map_attr(f))
             .collect()
+    }
+
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+        let mut hs = HashSet::new();
+        for stmt in self {
+            hs = hs.union(&stmt.get_node_ids())
+                .map(|r| *r).collect();
+        }
+        hs
     }
 }
 
@@ -326,6 +339,16 @@ impl<'a, A> Stmt<'a, A> {
             true
         } else {
             false
+        }
+    }
+
+    /// Returns all `NodeID`s that appear in this statement.
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+        match self {
+            Stmt::Subgraph(g) => g.get_node_ids(),
+            Stmt::EdgeStmt(e) => e.get_node_ids(),
+            Stmt::NodeStmt(n) => HashSet::from_iter([n.get_node_id()]),
+            _ => HashSet::new(),
         }
     }
 }
@@ -619,6 +642,19 @@ impl<'a, A> EdgeStmt<'a, A> {
             }
         }
     }
+
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+        let mut nexts = self.next.get_node_ids();
+        match &self.from {
+            Either::Left(node_id) => {
+                nexts.insert(*node_id);
+            }
+            Either::Right(subgraph) => {
+                return nexts.union(&subgraph.get_node_ids()).map(|r| *r).collect();
+            }
+        };
+        nexts
+    }
 }
 
 /// The Right hand side of an edge description. This corresponds to the
@@ -666,6 +702,20 @@ impl<'a, A> EdgeRHS<'a, A> {
 
         EdgeRHS { to, next }
     }
+
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> 
+    {
+        let mut nexts: HashSet<NodeID<'a>> = self.next.as_ref().map(|n| n.get_node_ids()).unwrap_or(HashSet::new());
+        match &self.to {
+            Either::Left(node_id) => {
+                nexts.insert(*node_id);
+            }
+            Either::Right(subgraph) => {
+                return nexts.union(&subgraph.get_node_ids()).map(|r| *r).collect();
+            }
+        };
+        nexts
+    }
 }
 
 /// This structure corresponds to the `node_stmt` non-terminal of the grammar.
@@ -699,6 +749,10 @@ impl<'a, A> NodeStmt<'a, A> {
     /// `NodeID` contained in the `NodeStmt`.
     pub fn name(&self) -> &str {
         self.node.id
+    }
+
+    fn get_node_id(&self) -> NodeID<'a> {
+        self.node
     }
 }
 
@@ -791,6 +845,10 @@ impl<'a, A> Subgraph<'a, A> {
             stmts: self.stmts,
         }
     }
+
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+        self.stmts.get_node_ids()
+    }
 }
 
 /// An enum that corresponds to the `compass_pt` non-terminal of the grammar.
@@ -849,6 +907,7 @@ pub mod subgraph_free {
     pub use crate::ast::NodeStmt;
     pub use crate::ast::Port;
     use either::Either;
+    use std::collections::HashSet;
 
     /// A graph, very similar to Ast::Graph, but can not contain subgraphs.
     pub struct Graph<'a, A> {
@@ -1139,14 +1198,14 @@ pub mod subgraph_free {
                 let attr = edge.attr;
 
                 let from_ids = match from {
-                    Either::Left(node_from) => vec![node_from],
+                    Either::Left(node_from) => HashSet::from_iter([node_from]),
                     Either::Right(subgraph) => {
                         subgraph.to_graph(false, false).get_node_ids()
                     }
                 };
 
                 let to_ids = match to {
-                    Either::Left(node_from) => vec![node_from],
+                    Either::Left(node_from) => HashSet::from_iter([node_from]),
                     Either::Right(subgraph) => {
                         subgraph.to_graph(false, false).get_node_ids()
                     }
