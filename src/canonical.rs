@@ -143,6 +143,26 @@ where
     }
 }
 
+#[cfg(feature = "petgraph")]
+use petgraph::graph::Graph as PetGraph;
+#[cfg(feature = "petgraph")]
+impl<'a, A> Into<PetGraph<Node<'a, A>, AList<'a, A>>> for Graph<'a, A> {
+    fn into(self) -> PetGraph<Node<'a, A>, AList<'a, A>> {
+        let mut graph = PetGraph::new();
+        let mut node_indices = HashMap::new();
+        for node in self.nodes.set {
+            let ni = graph.add_node(node.1);
+            node_indices.insert(node.0, ni);
+        }
+        for edge in self.edges.set {
+            let from_ni = node_indices.get(&edge.from).unwrap();
+            let to_ni = node_indices.get(&edge.to).unwrap();
+            graph.add_edge(*from_ni, *to_ni, edge.attr);
+        }
+        graph
+    }
+}
+
 /// A single node of the graph.
 #[derive(Debug, Clone)]
 pub struct Node<'a, A> {

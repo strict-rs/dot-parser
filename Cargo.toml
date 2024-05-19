@@ -5,7 +5,7 @@ authors = ["Martin Vassor<martin@vassor.org>"]
 edition = "2021"
 description = "This library provides a parser for the DOT/Graphviz graph description language, as well as useful functions to transform those graphs."
 readme = "README.md"
-keywords = ["graphviz", "dot", "parser", "graph"]
+keywords = ["graphviz", "dot", "parser", "graph", "dotfile"]
 categories = ["parser-implementations"]
 license = "GPL-2.0-or-later"
 repository = "https://framagit.org/Bromind/dot-parser"
@@ -14,7 +14,9 @@ repository = "https://framagit.org/Bromind/dot-parser"
 pest = "*"
 pest_derive = "*"
 either = "*"
+petgraph = { version = "*", optional = true }
 
 [features]
 default = []
 display = []
+petgraph = ["dep:petgraph"]

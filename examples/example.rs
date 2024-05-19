@@ -15,14 +15,21 @@ fn parse_attr<'a>(attr: (&'a str, &'a str)) -> Option<Attr<'a>> {
 }
 
 fn main() {
-    println!("{}", ast::Graph::read_dot("digraph G{ 0 ->  [\"label\"=\"D!Label\"] 1 -> 0 [\"label\"=\"D?Info\"]}").err().unwrap());
+    //println!("{}", ast::Graph::read_dot("digraph G{ 0 ->  [\"label\"=\"D!Label\"] 1 -> 0 [\"label\"=\"D?Info\"]}").err().unwrap());
 
-    let raw = ast::Graph::read_dot("digraph G{ 0 -> 1 [\"label\"=\"D!Label\"] 1 -> 0 [\"label\"=\"D?Info\"]}").unwrap();
-    println!("{:#?}", raw);
-
-    let mapped = raw.filter_map(&parse_attr);
-    println!("{:#?}", mapped);
-
-    let canonical = canonical::Graph::from(mapped);
-    println!("{:#?}", canonical);
+    let raw = ast::Graph::read_dot("graph {
+node[style=filled]; a b c d;
+a -> b
+}");
+    match raw {
+        Ok(graph) => {
+            //println!("{:#?}", graph);
+            //println!("{:#?}", canonical::Graph::from(graph));
+            let petgraph: petgraph::graph::Graph<_, _> = canonical::Graph::from(graph).into();
+            println!("{:#?}", petgraph);
+        },
+        Err(e) => {
+            println!("{}", e);
+        }
+    }
 }
