@@ -942,9 +942,15 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A> {
+    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A> 
+    where A: Clone {
         fn from(g: crate::ast::Graph<'a, A>) -> Self {
-            unimplemented!()
+            Graph {
+                strict: g.strict,
+                is_digraph: g.is_digraph,
+                name: g.name,
+                stmts: g.stmts.into(),
+            }
         }
     }
 
