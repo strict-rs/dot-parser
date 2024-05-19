@@ -533,8 +533,9 @@ impl<'a, A> AList<'a, A> {
         }
     }
 
+#[cfg(feature = "display")]
     /// Returns `true` if the list of attributes is empty
-    pub(crate) fn _is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.elems.is_empty()
     }
 }
