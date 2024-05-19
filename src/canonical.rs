@@ -223,6 +223,7 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
 }
 
 /// A single edge of the graph.
+// TODO: replace &'a str by a reference to the relevant NodeID
 #[derive(Debug, Clone)]
 pub struct Edge<'a, A> {
     /// The name of the origin of the edge.
