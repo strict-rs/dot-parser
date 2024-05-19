@@ -596,19 +596,14 @@ pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
 
 impl<'a> EdgeStmt<'a> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        let rule = p.as_rule();
         let mut inners = p.into_inner();
+        let from_pair = inners.next().unwrap();
+        let rule = from_pair.as_rule();
         let from = if let Rule::node_id = rule {
-            inners
-                .next()
-                .map(|p| Either::Left(NodeID::parse(p).unwrap()))
-                .unwrap()
+            Either::Left(NodeID::parse(from_pair)?)
         } else {
             // p is necessarily a subgraph.
-            inners
-                .next()
-                .map(|p| Either::Right(Subgraph::parse(p).unwrap()))
-                .unwrap()
+            Either::Right(Subgraph::parse(from_pair)?)
         };
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
