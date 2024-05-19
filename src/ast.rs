@@ -687,9 +687,6 @@ pub struct EdgeRHS<'a, A> {
 
 impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
     fn parse(p: Pair<'a, Rule>) -> Result<Self, ()> {
-        for inner in p.clone().into_inner() {
-            println!("{:?}", inner.as_rule());
-        }
         let mut inners = p.into_inner();
         let to_pair = inners.next().unwrap();
         let to = if let Rule::node_id = to_pair.as_rule() {
