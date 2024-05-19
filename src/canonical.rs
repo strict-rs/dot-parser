@@ -40,8 +40,10 @@ pub struct Graph<'a, A> {
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for Graph<'_, A>
-where A: Display {
+impl<A> Display for Graph<'_, A>
+where
+    A: Display,
+{
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         if self.strict {
             write!(f, "strict ")?;
@@ -186,15 +188,16 @@ impl<'a, A> Node<'a, A> {
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for Node<'_, A>
-where A: Display,
+impl<A> Display for Node<'_, A>
+where
+    A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         write!(f, "\"{}\" ", self.id)?;
         if let Some(port) = self.port {
             todo!()
         }
-        if ! self.attr.is_empty() {
+        if !self.attr.is_empty() {
             write!(f, "[{}]", self.attr)?;
         }
 
@@ -245,8 +248,9 @@ where
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for NodeSet<'_, A>
-where A: Display,
+impl<A> Display for NodeSet<'_, A>
+where
+    A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         for (_, node) in &self.set {
@@ -285,8 +289,9 @@ impl<'a, A> AddAssign for EdgeSet<'a, A> {
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for EdgeSet<'_, A>
-where A: Display,
+impl<A> Display for EdgeSet<'_, A>
+where
+    A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         for edge in &self.set {
@@ -309,8 +314,9 @@ pub struct Edge<'a, A> {
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for Edge<'_, A>
-where A: Display,
+impl<A> Display for Edge<'_, A>
+where
+    A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         write!(f, "\"{}\" -> \"{}\" [{}]", self.from, self.to, self.attr)
@@ -454,17 +460,15 @@ impl<'a, A> Into<Vec<AttrStmt<A>>> for AstAttrStmt<'a, A> {
 }
 
 #[cfg(feature = "display")]
-impl <A> Display for AttrStmt<A>
-where A: Display,
+impl<A> Display for AttrStmt<A>
+where
+    A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         match self {
-            AttrStmt::Graph(attr) =>
-                write!(f, "graph {}", attr),
-            AttrStmt::Edge(attr) =>
-                write!(f, "edge {}", attr),
-            AttrStmt::Node(attr) =>
-                write!(f, "node {}", attr),
+            AttrStmt::Graph(attr) => write!(f, "graph {}", attr),
+            AttrStmt::Edge(attr) => write!(f, "edge {}", attr),
+            AttrStmt::Node(attr) => write!(f, "node {}", attr),
         }
     }
 }

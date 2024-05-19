@@ -12,7 +12,7 @@ use std::marker::PhantomData;
 
 use std::collections::HashSet;
 #[cfg(feature = "display")]
-use std::fmt::{Formatter, Display};
+use std::fmt::{Display, Formatter};
 
 mod parser {
     use pest_derive::Parser;
@@ -98,8 +98,7 @@ impl<'a, A> Graph<'a, A> {
     }
 
     /// Returns all `NodeID`s that appear in the graph.
-    fn get_node_ids(self) -> HashSet<NodeID<'a>> 
-    {
+    fn get_node_ids(self) -> HashSet<NodeID<'a>> {
         let clone = self.stmts;
         clone.get_node_ids()
     }
@@ -142,8 +141,7 @@ impl<'a, A> StmtList<'a, A> {
     fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
         let mut hs = HashSet::new();
         for stmt in self {
-            hs = hs.union(&stmt.get_node_ids())
-                .map(|r| *r).collect();
+            hs = hs.union(&stmt.get_node_ids()).map(|r| *r).collect();
         }
         hs
     }
@@ -483,10 +481,11 @@ pub struct AList<'a, A = (&'a str, &'a str)> {
     _p: PhantomData<&'a ()>,
 }
 
-
 #[cfg(feature = "display")]
-impl <A> Display for AList<'_, A>
-where A: Display {
+impl<A> Display for AList<'_, A>
+where
+    A: Display,
+{
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         for attr in &self.elems {
             write!(f, "{}; ", attr)?;
@@ -520,14 +519,14 @@ impl<'a> AList<'a> {
 }
 
 impl<'a, A> AList<'a, A> {
-    pub(in crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
+    pub(crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
         AList {
             elems: self.into_iter().filter_map(f).collect(),
             _p: PhantomData,
         }
     }
 
-    pub(in crate) fn empty() -> Self {
+    pub(crate) fn empty() -> Self {
         AList {
             elems: Vec::new(),
             _p: PhantomData,
@@ -535,7 +534,7 @@ impl<'a, A> AList<'a, A> {
     }
 
     /// Returns `true` if the list of attributes is empty
-    pub(in crate) fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.elems.is_empty()
     }
 }
@@ -599,19 +598,21 @@ impl<'a> EdgeStmt<'a> {
         let rule = p.as_rule();
         let mut inners = p.into_inner();
         let from = if let Rule::node_id = rule {
-            inners.next().map(|p| Either::Left(NodeID::parse(p).unwrap())).unwrap()
+            inners
+                .next()
+                .map(|p| Either::Left(NodeID::parse(p).unwrap()))
+                .unwrap()
         } else {
             // p is necessarily a subgraph.
-            inners.next().map(|p| Either::Right(Subgraph::parse(p).unwrap())).unwrap()
+            inners
+                .next()
+                .map(|p| Either::Right(Subgraph::parse(p).unwrap()))
+                .unwrap()
         };
         let next = inners.next().map(|p| EdgeRHS::parse(p).unwrap()).unwrap();
         let attr = inners.next().map(|p| AttrList::parse(p).unwrap());
 
-        Ok(EdgeStmt {
-            from,
-            next,
-            attr,
-        })
+        Ok(EdgeStmt { from, next, attr })
     }
 }
 
@@ -634,7 +635,7 @@ impl<'a, A> EdgeStmt<'a, A> {
     /// Flatten the EdgeStmt, i.e. removes cases where multiple EdgeRHS are in a single statement.
     fn flatten(self) -> Vec<EdgeStmt<'a, A>>
     where
-        A: Clone
+        A: Clone,
     {
         let mut from = self.from;
         let mut to = self.next;
@@ -645,11 +646,11 @@ impl<'a, A> EdgeStmt<'a, A> {
         loop {
             let next_step = EdgeStmt {
                 from: from.clone(),
-                next: EdgeRHS{
+                next: EdgeRHS {
                     to: to.to.clone(),
-                    next: None
+                    next: None,
                 },
-                attr: attr.clone()
+                attr: attr.clone(),
             };
             v.push(next_step);
             match to.next {
@@ -702,12 +703,8 @@ impl<'a> EdgeRHS<'a, (&'a str, &'a str)> {
             Either::Right(Subgraph::parse(to_pair).unwrap())
         };
         let next = inners.next().map(|p| Box::new(EdgeRHS::parse(p).unwrap()));
-        Ok(EdgeRHS {
-            to,
-            next,
-        })
+        Ok(EdgeRHS { to, next })
     }
-
 }
 
 impl<'a, A> EdgeRHS<'a, A> {
@@ -722,9 +719,12 @@ impl<'a, A> EdgeRHS<'a, A> {
         EdgeRHS { to, next }
     }
 
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> 
-    {
-        let mut nexts: HashSet<NodeID<'a>> = self.next.as_ref().map(|n| n.get_node_ids()).unwrap_or(HashSet::new());
+    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+        let mut nexts: HashSet<NodeID<'a>> = self
+            .next
+            .as_ref()
+            .map(|n| n.get_node_ids())
+            .unwrap_or(HashSet::new());
         match &self.to {
             Either::Left(node_id) => {
                 nexts.insert(*node_id);
@@ -961,8 +961,10 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A> 
-    where A: Clone {
+    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A>
+    where
+        A: Clone,
+    {
         fn from(g: crate::ast::Graph<'a, A>) -> Self {
             Graph {
                 strict: g.strict,
@@ -1019,8 +1021,9 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A> 
-        where A: Clone
+    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A>
+    where
+        A: Clone,
     {
         fn from(stmts: crate::ast::StmtList<'a, A>) -> Self {
             let mut v = Vec::new();
@@ -1208,8 +1211,9 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>> 
-        where A: Clone
+    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>>
+    where
+        A: Clone,
     {
         fn from(edge: crate::ast::EdgeStmt<'a, A>) -> Vec<EdgeStmt<'a, A>> {
             let edges = edge.flatten();
@@ -1224,16 +1228,12 @@ pub mod subgraph_free {
 
                 let from_ids = match from {
                     Either::Left(node_from) => HashSet::from_iter([node_from]),
-                    Either::Right(subgraph) => {
-                        subgraph.to_graph(false, false).get_node_ids()
-                    }
+                    Either::Right(subgraph) => subgraph.to_graph(false, false).get_node_ids(),
                 };
 
                 let to_ids = match to {
                     Either::Left(node_from) => HashSet::from_iter([node_from]),
-                    Either::Right(subgraph) => {
-                        subgraph.to_graph(false, false).get_node_ids()
-                    }
+                    Either::Right(subgraph) => subgraph.to_graph(false, false).get_node_ids(),
                 };
 
                 for from in from_ids {
