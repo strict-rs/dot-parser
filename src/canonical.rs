@@ -30,7 +30,7 @@ pub struct Graph<'a, A> {
     /// Specifies if the `Graph` is directed.
     pub is_digraph: bool,
     /// The name of the `Graph`, if any.
-    pub name: Option<&'a str>,
+    pub name: Option<String>,
     /// The global attributes of the graph.
     pub attr: Vec<AttrStmt<A>>,
     /// The nodes of the graph.
@@ -53,7 +53,7 @@ where
         } else {
             write!(f, "graph ")?;
         }
-        if let Some(name) = self.name {
+        if let Some(name) = &self.name {
             write!(f, "{}", name)?;
         }
 
