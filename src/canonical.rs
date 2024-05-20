@@ -233,7 +233,7 @@ pub struct NodeSet<A> {
 }
 
 impl<'a, A> NodeSet<A> {
-    fn insert_if_absent<'b>(&'b mut self, id: String, or: Node<A>) {
+    fn insert_if_absent(&mut self, id: String, or: Node<A>) {
         // TODO: clarify what happens if id != or.id
         if self.set.get(&id).is_none() {
             self.set.insert(id, or);

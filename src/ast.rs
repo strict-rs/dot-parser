@@ -276,7 +276,7 @@ impl<'a, A> StmtList<A> {
     fn get_node_ids(&self) -> HashSet<NodeID> {
         let mut hs = HashSet::new();
         for stmt in self {
-            hs = hs.union(&stmt.get_node_ids()).map(|r| r.clone()).collect();
+            hs = hs.union(&stmt.get_node_ids()).cloned().collect();
         }
         hs
     }
@@ -608,7 +608,7 @@ impl<'a, A> AttrList<A> {
 
     /// Flatten the nested `AList`s: returns a single `AList` that contains all
     /// attributes contained in the `AttrList`.
-    pub fn flatten_ref<'b>(&'b self) -> AList<&'b A> {
+    pub fn flatten_ref(&self) -> AList<&A> {
         self.into()
     }
 }
@@ -875,7 +875,7 @@ impl<'a, A> EdgeStmt<A> {
                 nexts.insert(node_id.clone());
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).map(|r| r.clone()).collect();
+                return nexts.union(&subgraph.get_node_ids()).cloned().collect();
             }
         };
         nexts
@@ -946,7 +946,7 @@ impl<'a, A> EdgeRHS<A> {
                 nexts.insert(node_id.clone());
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).map(|r| r.clone()).collect();
+                return nexts.union(&subgraph.get_node_ids()).cloned().collect();
             }
         };
         nexts
@@ -1045,7 +1045,7 @@ impl<'a> TryFrom<Pair<'a, Rule>> for Port
         match inner.as_rule() {
             Rule::compass_pt => Ok(Port::Compass(CompassPt::try_from(inner)?)),
             Rule::ident => {
-                let opt_comp = inners.next().map(|p| CompassPt::try_from(p)).transpose()?;
+                let opt_comp = inners.next().map(CompassPt::try_from).transpose()?;
                 Ok(Port::ID(inner.as_str().to_string(), opt_comp))
             }
             r => Err(ParseError::expect_rule(
