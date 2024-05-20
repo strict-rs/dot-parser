@@ -8,10 +8,9 @@ use pest::Parser;
 use either::Either;
 use std::collections::HashSet;
 use std::error::Error;
-use std::iter::FromIterator;
-use std::marker::PhantomData;
-
 use std::fmt::{Display, Formatter};
+use std::iter::FromIterator;
+use std::path::Path;
 
 mod parser {
     use pest_derive::Parser;
@@ -88,6 +87,26 @@ impl Display for ParseError<'_> {
     }
 }
 
+/// An error that can occur when reading from a file.
+pub enum GraphFromFileError {
+    /// The error occured when manipulating the file (e.g. the file does not exist).
+    FileError(std::io::Error),
+    /// The error occured when parsing the file (e.g. the pest parser returned an error).
+    PestParseError(pest::error::Error<Rule>)
+}
+
+impl From<std::io::Error> for GraphFromFileError {
+    fn from(e: std::io::Error) -> Self {
+        Self::FileError(e)
+    }
+}
+
+impl From<pest::error::Error<Rule>> for GraphFromFileError {
+    fn from(e: pest::error::Error<Rule>) -> Self {
+        Self::PestParseError(e)
+    }
+}
+
 impl Error for ParseError<'_> {}
 
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
@@ -155,9 +174,27 @@ where
     }
 }
 
-impl<'a> TryFrom<&'a str> for Graph<'a> {
+impl Graph<(String, String)> {
+    /// Parses a graph from a file, which path is given. Notice that when doing so, attributes are
+    /// of type `(String, String)`, not the default `(&'a str, &'a str)`, since we are reading and taking
+    /// ownership of the content of the file.
+    pub fn from_file<P>(p: P) -> Result<Self, GraphFromFileError>
+    where
+        P: AsRef<Path>,
+    {
+        let s = std::fs::read_to_string(p)?;
+        let mut pairs = DotParser::parse(Rule::dotgraph, &s)?;
+        let pair = pairs.next().expect("The toplevel `Pairs` is empty.");
+        match Graph::try_from(pair) {
+            Ok(g) => Ok(g),
+            Err(e) => panic!("{}", e),
+        }
+    }
+}
+
+impl<'a> TryFrom<&'a str> for Graph<(&'a str, &'a str)> {
     type Error = pest::error::Error<Rule>;
-    fn try_from(s: &'a str) -> Result<Self, <Self as TryFrom<&'a str>>::Error> {
+    fn try_from(s: &'a str) -> Result<Self, pest::error::Error<Rule>> {
         DotParser::parse(Rule::dotgraph, s).map(|mut p| match p.next() {
             None => {
                 panic!("The toplevel `Pairs` is empty.")
