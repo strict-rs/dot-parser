@@ -150,12 +150,12 @@ impl<'a> Graph<'a> {
             stmts,
         })
     }
+}
 
-    // We can not control pest error size, and we don't expect to use intensively this function.
-    #[allow(clippy::result_large_err)]
-    /// Read a graph from a DOT file.
-    pub fn read_dot(file: &'a str) -> Result<Self, pest::error::Error<Rule>> {
-        DotParser::parse(Rule::dotgraph, file).map(|mut p| match p.next() {
+impl<'a> TryFrom<&'a str> for Graph<'a> {
+    type Error = pest::error::Error<Rule>;
+    fn try_from(s: &'a str) -> Result<Self, <Self as TryFrom<&'a str>>::Error> {
+        DotParser::parse(Rule::dotgraph, s).map(|mut p| match p.next() {
             None => {
                 panic!("The toplevel `Pairs` is empty.")
             }

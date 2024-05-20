@@ -17,7 +17,7 @@ fn parse_attr<'a>(attr: (&'a str, &'a str)) -> Option<Attr<'a>> {
 fn main() {
     //println!("{}", ast::Graph::read_dot("digraph G{ 0 ->  [\"label\"=\"D!Label\"] 1 -> 0 [\"label\"=\"D?Info\"]}").err().unwrap());
 
-    let raw = ast::Graph::read_dot("graph {
+    let raw = ast::Graph::try_from("graph {
 node[style=filled]; a b c d;
 a -> b
 }");
