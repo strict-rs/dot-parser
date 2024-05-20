@@ -90,13 +90,13 @@ impl Display for ParseError<'_> {
 
 impl Error for ParseError<'_> {}
 
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
 /// denotes the type of attributes. By default (and when parsing), it is
 /// `(&'a str, &'a str)`, i.e. two strings, one for the key and one for the
 /// value of the attribute. The library provides functions to map from one type
 /// to an other.
-pub struct Graph<'a, A = (&'a str, &'a str)> {
+pub struct Graph<A> {
     /// Specifies if the `Graph` is strict or not. A "strict" graph must not
     /// contain the same edge multiple times. Notice that, for undirected edge,
     /// an edge from `A` to `B` and an edge from `B` to `A` are equals.
@@ -106,11 +106,11 @@ pub struct Graph<'a, A = (&'a str, &'a str)> {
     /// The name of the `Graph`, if any.
     pub name: Option<String>,
     /// The statements that describe the graph.
-    pub stmts: StmtList<'a, A>,
+    pub stmts: StmtList<A>,
 }
-impl<'a, A> TryFrom<Pair<'a, Rule>> for Graph<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for Graph<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -170,7 +170,7 @@ impl<'a> TryFrom<&'a str> for Graph<'a> {
     }
 }
 
-impl<'a, A> Graph<'a, A> {
+impl<A> Graph<A> {
     /// Filter and map attributes. The main intended usage of this function is
     /// to convert attributes as `&'a str` into an enum, e.g.
     /// to convert `["label"="whatever", "color"="foo"]` into
@@ -178,8 +178,8 @@ impl<'a, A> Graph<'a, A> {
     ///
     /// To take into account non-standard attributes, the `Attr` enum has to be
     /// provided by the user.
-    pub fn filter_map<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Graph<'a, B> {
-        let new_stmts: StmtList<'a, B> = self.stmts.filter_map_attr(f);
+    pub fn filter_map<B>(self, f: &dyn Fn(A) -> Option<B>) -> Graph<B> {
+        let new_stmts: StmtList<B> = self.stmts.filter_map_attr(f);
         Graph {
             strict: self.strict,
             is_digraph: self.is_digraph,
@@ -189,7 +189,7 @@ impl<'a, A> Graph<'a, A> {
     }
 
     /// Returns all `NodeID`s that appear in the graph.
-    fn get_node_ids(self) -> HashSet<NodeID<'a>> {
+    fn get_node_ids(self) -> HashSet<NodeID> {
         let clone = self.stmts;
         clone.get_node_ids()
     }
@@ -198,14 +198,14 @@ impl<'a, A> Graph<'a, A> {
 /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
 /// grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct StmtList<'a, A = (&'a str, &'a str)> {
+pub struct StmtList<A> {
     /// The list of statements.
-    pub stmts: Vec<Stmt<'a, A>>,
+    pub stmts: Vec<Stmt<A>>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for StmtList<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for StmtList<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -228,25 +228,25 @@ where
     }
 }
 
-impl<'a, A> StmtList<'a, A> {
-    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<'a, B> {
+impl<'a, A> StmtList<A> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<B> {
         self.stmts
             .into_iter()
             .map(|stmt| stmt.filter_map_attr(f))
             .collect()
     }
 
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
         let mut hs = HashSet::new();
         for stmt in self {
-            hs = hs.union(&stmt.get_node_ids()).copied().collect();
+            hs = hs.union(&stmt.get_node_ids()).map(|r| r.clone()).collect();
         }
         hs
     }
 }
 
-impl<'a, A> IntoIterator for StmtList<'a, A> {
-    type Item = Stmt<'a, A>;
+impl<'a, A> IntoIterator for StmtList<A> {
+    type Item = Stmt<A>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -254,19 +254,19 @@ impl<'a, A> IntoIterator for StmtList<'a, A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
-    type Item = &'b Stmt<'a, A>;
-    type IntoIter = std::slice::Iter<'b, Stmt<'a, A>>;
+impl<'a, 'b, A> IntoIterator for &'b StmtList<A> {
+    type Item = &'b Stmt<A>;
+    type IntoIter = std::slice::Iter<'b, Stmt<A>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.stmts.iter()
     }
 }
 
-impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
+impl<'a, A> FromIterator<Stmt<A>> for StmtList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
-        T: IntoIterator<Item = Stmt<'a, A>>,
+        T: IntoIterator<Item = Stmt<A>>,
     {
         Self {
             stmts: iter.into_iter().collect(),
@@ -277,22 +277,22 @@ impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
 /// A statement of the graph. This corresponds to the `stmt` non-terminal of the
 /// grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub enum Stmt<'a, A = (&'a str, &'a str)> {
+pub enum Stmt<A> {
     /// A node statement.
-    NodeStmt(NodeStmt<'a, A>),
+    NodeStmt(NodeStmt<A>),
     /// An edge statement.
-    EdgeStmt(EdgeStmt<'a, A>),
+    EdgeStmt(EdgeStmt<A>),
     /// An attribute statement.
-    AttrStmt(AttrStmt<'a, A>),
+    AttrStmt(AttrStmt<A>),
     /// An alias statement.
     IDEq(String, String),
     /// A subgraph.
-    Subgraph(Subgraph<'a, A>),
+    Subgraph(Subgraph<A>),
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for Stmt<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for Stmt<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -344,10 +344,10 @@ where
     }
 }
 
-impl<'a, A> Stmt<'a, A> {
+impl<'a, A> Stmt<A> {
     /// Convert a statement with attributes of type `A` into a statement with
     /// attributes of type `B`.
-    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<B> {
         match self {
             Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
             Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
@@ -374,7 +374,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns `Some(node)` if `self` if a `NodeStmt(node)`, and `None`
     /// otherwise.
-    pub fn get_node(self) -> Option<NodeStmt<'a, A>> {
+    pub fn get_node(self) -> Option<NodeStmt<A>> {
         if let Stmt::NodeStmt(node) = self {
             Some(node)
         } else {
@@ -399,7 +399,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns `Some(edge)` if `self` if a `EdgeStmt(edge)`, and `None`
     /// otherwise.
-    pub fn get_edge(self) -> Option<EdgeStmt<'a, A>> {
+    pub fn get_edge(self) -> Option<EdgeStmt<A>> {
         if let Stmt::EdgeStmt(edge) = self {
             Some(edge)
         } else {
@@ -424,7 +424,7 @@ impl<'a, A> Stmt<'a, A> {
 
     /// Returns `Some(attr)` if `self` if a `AttrStmt(attr)`, and `None`
     /// otherwise.
-    pub fn get_attr(self) -> Option<AttrStmt<'a, A>> {
+    pub fn get_attr(self) -> Option<AttrStmt<A>> {
         if let Stmt::AttrStmt(attr) = self {
             Some(attr)
         } else {
@@ -453,11 +453,11 @@ impl<'a, A> Stmt<'a, A> {
     }
 
     /// Returns all `NodeID`s that appear in this statement.
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
         match self {
             Stmt::Subgraph(g) => g.get_node_ids(),
             Stmt::EdgeStmt(e) => e.get_node_ids(),
-            Stmt::NodeStmt(n) => HashSet::from_iter([n.get_node_id()]),
+            Stmt::NodeStmt(n) => HashSet::from_iter([n.get_node_id().clone()]),
             _ => HashSet::new(),
         }
     }
@@ -466,18 +466,18 @@ impl<'a, A> Stmt<'a, A> {
 /// An attribute statement. This corresponds to the rule `attr_stmt`
 /// non-terminal of the grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub enum AttrStmt<'a, A = (&'a str, &'a str)> {
+pub enum AttrStmt<A> {
     /// An `AttrStmt` on the whole graph.
-    Graph(AttrList<'a, A>),
+    Graph(AttrList<A>),
     /// An `AttrStmt` on each nodes of the graph.
-    Node(AttrList<'a, A>),
+    Node(AttrList<A>),
     /// An `AttrStmt` on each edges of the graph.
-    Edge(AttrList<'a, A>),
+    Edge(AttrList<A>),
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrStmt<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrStmt<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -505,8 +505,8 @@ where
     }
 }
 
-impl<'a, A> AttrStmt<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrStmt<'a, B> {
+impl<'a, A> AttrStmt<A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrStmt<B> {
         match self {
             AttrStmt::Graph(attr) => AttrStmt::Graph(attr.filter_map_attr(f)),
             AttrStmt::Node(attr) => AttrStmt::Node(attr.filter_map_attr(f)),
@@ -521,18 +521,18 @@ impl<'a, A> AttrStmt<'a, A> {
 ///
 /// Notice methods `flatten` and `flatten_ref` to remove the indirection.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct AttrList<'a, A = (&'a str, &'a str)> {
+pub struct AttrList<A> {
     /// The list of `AList`s.
-    pub elems: Vec<AList<'a, A>>,
+    pub elems: Vec<AList<A>>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrList<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrList<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
-        let mut v: Vec<AList<'a, A>> = Vec::new();
+        let mut v: Vec<AList<A>> = Vec::new();
         let mut inners = p.clone().into_inner();
         let alist_pair = inners
             .next()
@@ -553,8 +553,8 @@ where
     }
 }
 
-impl<'a, A> AttrList<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrList<'a, B> {
+impl<'a, A> AttrList<A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrList<B> {
         AttrList {
             elems: self
                 .into_iter()
@@ -565,21 +565,21 @@ impl<'a, A> AttrList<'a, A> {
 
     /// Flatten the nested `AList`s: returns a single `AList` that contains all
     /// attributes contained in the `AttrList`.
-    pub fn flatten(self) -> AList<'a, A> {
+    pub fn flatten(self) -> AList<A> {
         self.into()
     }
 
     /// Flatten the nested `AList`s: returns a single `AList` that contains all
     /// attributes contained in the `AttrList`.
-    pub fn flatten_ref<'b>(&'b self) -> AList<'a, &'b A> {
+    pub fn flatten_ref<'b>(&'b self) -> AList<&'b A> {
         self.into()
     }
 }
 
-impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A> {
+impl<'a, A> FromIterator<AList<A>> for AttrList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
-        T: IntoIterator<Item = AList<'a, A>>,
+        T: IntoIterator<Item = AList<A>>,
     {
         Self {
             elems: iter.into_iter().map(|u| u.into_iter().collect()).collect(),
@@ -587,8 +587,8 @@ impl<'a, A> FromIterator<AList<'a, A>> for AttrList<'a, A> {
     }
 }
 
-impl<'a, A> IntoIterator for AttrList<'a, A> {
-    type Item = AList<'a, A>;
+impl<'a, A> IntoIterator for AttrList<A> {
+    type Item = AList<A>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -596,9 +596,9 @@ impl<'a, A> IntoIterator for AttrList<'a, A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
-    type Item = &'b AList<'a, A>;
-    type IntoIter = std::slice::Iter<'b, AList<'a, A>>;
+impl<'a, 'b, A> IntoIterator for &'b AttrList<A> {
+    type Item = &'b AList<A>;
+    type IntoIter = std::slice::Iter<'b, AList<A>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.elems.iter()
@@ -608,14 +608,13 @@ impl<'a, 'b, A> IntoIterator for &'b AttrList<'a, A> {
 /// A list of attributes. This corresponds to the `a_list` non-terminal of the
 /// grammar.
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
-pub struct AList<'a, A = (&'a str, &'a str)> {
+pub struct AList<A> {
     /// The attributes in the list.
     pub elems: Vec<A>,
-    _p: PhantomData<&'a ()>,
 }
 
 #[cfg(feature = "display")]
-impl<A> Display for AList<'_, A>
+impl<A> Display for AList<A>
 where
     A: Display,
 {
@@ -627,7 +626,7 @@ where
     }
 }
 
-impl<'a> TryFrom<Pair<'a, Rule>> for AList<'a> {
+impl<'a> TryFrom<Pair<'a, Rule>> for AList<(&'a str, &'a str)> {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut v = Vec::new();
@@ -649,12 +648,11 @@ impl<'a> TryFrom<Pair<'a, Rule>> for AList<'a> {
 
         Ok(AList {
             elems: v,
-            _p: PhantomData,
         })
     }
 }
 
-impl<'a> TryFrom<Pair<'a, Rule>> for AList<'a, (String, String)> {
+impl<'a> TryFrom<Pair<'a, Rule>> for AList<(String, String)> {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut v: Vec<(String, String)> = Vec::new();
@@ -676,23 +674,20 @@ impl<'a> TryFrom<Pair<'a, Rule>> for AList<'a, (String, String)> {
 
         Ok(AList {
             elems: v,
-            _p: PhantomData,
         })
     }
 }
 
-impl<'a, A> AList<'a, A> {
-    pub(crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<'a, B> {
+impl<'a, A> AList<A> {
+    pub(crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<B> {
         AList {
             elems: self.into_iter().filter_map(f).collect(),
-            _p: PhantomData,
         }
     }
 
     pub(crate) fn empty() -> Self {
         AList {
             elems: Vec::new(),
-            _p: PhantomData,
         }
     }
 
@@ -703,19 +698,18 @@ impl<'a, A> AList<'a, A> {
     }
 }
 
-impl<'a, A> FromIterator<A> for AList<'a, A> {
+impl<'a, A> FromIterator<A> for AList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
         T: IntoIterator<Item = A>,
     {
         Self {
             elems: iter.into_iter().collect(),
-            _p: PhantomData,
         }
     }
 }
 
-impl<'a, A> IntoIterator for AList<'a, A> {
+impl<'a, A> IntoIterator for AList<A> {
     type Item = A;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -724,7 +718,7 @@ impl<'a, A> IntoIterator for AList<'a, A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b AList<'a, A> {
+impl<'a, 'b, A> IntoIterator for &'b AList<A> {
     type Item = &'b A;
     type IntoIter = std::slice::Iter<'b, A>;
 
@@ -733,14 +727,14 @@ impl<'a, 'b, A> IntoIterator for &'b AList<'a, A> {
     }
 }
 
-impl<'a, A> From<AttrList<'a, A>> for AList<'a, A> {
-    fn from(attr: AttrList<'a, A>) -> Self {
+impl<'a, A> From<AttrList<A>> for AList<A> {
+    fn from(attr: AttrList<A>) -> Self {
         attr.into_iter().flatten().collect()
     }
 }
 
-impl<'a, 'b, A> From<&'b AttrList<'a, A>> for AList<'a, &'b A> {
-    fn from(attr: &'b AttrList<'a, A>) -> Self {
+impl<'a, 'b, A> From<&'b AttrList<A>> for AList<&'b A> {
+    fn from(attr: &'b AttrList<A>) -> Self {
         attr.into_iter().flatten().collect()
     }
 }
@@ -748,18 +742,18 @@ impl<'a, 'b, A> From<&'b AttrList<'a, A>> for AList<'a, &'b A> {
 /// The description of an edge. This corresponds to the `edge_stmt` non-terminal
 /// of the grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct EdgeStmt<'a, A = (&'a str, &'a str)> {
+pub struct EdgeStmt<A> {
     /// The origin of the edge.
-    pub from: Either<NodeID<'a>, Subgraph<'a, A>>,
+    pub from: Either<NodeID, Subgraph<A>>,
     /// The destination of the edge.
-    pub next: EdgeRHS<'a, A>,
+    pub next: EdgeRHS<A>,
     /// The attributes of the edge.
-    pub attr: Option<AttrList<'a, A>>,
+    pub attr: Option<AttrList<A>>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeStmt<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeStmt<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -790,8 +784,8 @@ where
     }
 }
 
-impl<'a, A> EdgeStmt<'a, A> {
-    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+impl<'a, A> EdgeStmt<A> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeStmt<B> {
         let new_from = match self.from {
             Either::Left(node_id) => Either::Left(node_id),
             Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
@@ -807,7 +801,7 @@ impl<'a, A> EdgeStmt<'a, A> {
     }
 
     /// Flatten the EdgeStmt, i.e. removes cases where multiple EdgeRHS are in a single statement.
-    fn flatten(self) -> Vec<EdgeStmt<'a, A>>
+    fn flatten(self) -> Vec<EdgeStmt<A>>
     where
         A: Clone,
     {
@@ -837,14 +831,14 @@ impl<'a, A> EdgeStmt<'a, A> {
         }
     }
 
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
         let mut nexts = self.next.get_node_ids();
         match &self.from {
             Either::Left(node_id) => {
-                nexts.insert(*node_id);
+                nexts.insert(node_id.clone());
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).copied().collect();
+                return nexts.union(&subgraph.get_node_ids()).map(|r| r.clone()).collect();
             }
         };
         nexts
@@ -856,16 +850,16 @@ impl<'a, A> EdgeStmt<'a, A> {
 /// Notice that the grammar allows multiple EdgeRHS in sequence, to chain edges:
 /// `A -> B -> C`.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct EdgeRHS<'a, A> {
+pub struct EdgeRHS<A> {
     /// The identifier of the destination of the edge.
-    pub to: Either<NodeID<'a>, Subgraph<'a, A>>,
+    pub to: Either<NodeID, Subgraph<A>>,
     /// A possible chained RHS.
-    pub next: Option<Box<EdgeRHS<'a, A>>>,
+    pub next: Option<Box<EdgeRHS<A>>>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeRHS<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeRHS<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -892,8 +886,8 @@ where
     }
 }
 
-impl<'a, A> EdgeRHS<'a, A> {
-    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeRHS<'a, B> {
+impl<'a, A> EdgeRHS<A> {
+    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> EdgeRHS<B> {
         let to = match self.to {
             Either::Left(node_id) => Either::Left(node_id),
             Either::Right(subgraph) => Either::Right(subgraph.filter_map_attr(f)),
@@ -904,18 +898,18 @@ impl<'a, A> EdgeRHS<'a, A> {
         EdgeRHS { to, next }
     }
 
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
-        let mut nexts: HashSet<NodeID<'a>> = self
+    fn get_node_ids(&self) -> HashSet<NodeID> {
+        let mut nexts: HashSet<NodeID> = self
             .next
             .as_ref()
             .map(|n| n.get_node_ids())
             .unwrap_or_default();
         match &self.to {
             Either::Left(node_id) => {
-                nexts.insert(*node_id);
+                nexts.insert(node_id.clone());
             }
             Either::Right(subgraph) => {
-                return nexts.union(&subgraph.get_node_ids()).copied().collect();
+                return nexts.union(&subgraph.get_node_ids()).map(|r| r.clone()).collect();
             }
         };
         nexts
@@ -925,16 +919,16 @@ impl<'a, A> EdgeRHS<'a, A> {
 /// This structure corresponds to the `node_stmt` non-terminal of the grammar.
 /// It is basically a node identifier attached to some attributes.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct NodeStmt<'a, A = (&'a str, &'a str)> {
+pub struct NodeStmt<A> {
     /// The identifier of the node.
-    pub node: NodeID<'a>,
+    pub node: NodeID,
     /// The possible list of attributes.
-    pub attr: Option<AttrList<'a, A>>,
+    pub attr: Option<AttrList<A>>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for NodeStmt<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for NodeStmt<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -949,8 +943,8 @@ where
     }
 }
 
-impl<'a, A> NodeStmt<'a, A> {
-    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> NodeStmt<'a, B> {
+impl<'a, A> NodeStmt<A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> NodeStmt<B> {
         NodeStmt {
             node: self.node,
             attr: self.attr.map(|a| a.filter_map_attr(f)),
@@ -960,25 +954,25 @@ impl<'a, A> NodeStmt<'a, A> {
     /// Get the name of the `NodeStmt`, i.e. the identifier of the
     /// `NodeID` contained in the `NodeStmt`.
     pub fn name(&self) -> &str {
-        self.node.id
+        &self.node.id
     }
 
-    fn get_node_id(&self) -> NodeID<'a> {
-        self.node
+    fn get_node_id(&self) -> &NodeID {
+        &self.node
     }
 }
 
 /// This structure corresponds to the `node_id` non-terminal of the grammar.
 /// If contains the identifier of the node, and possibly a port.
-#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct NodeID<'a> {
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct NodeID {
     /// The identifier of the node.
-    pub id: &'a str,
+    pub id: String,
     /// The port of the node, if any.
-    pub port: Option<Port<'a>>,
+    pub port: Option<Port>,
 }
 
-impl<'a> TryFrom<Pair<'a, Rule>> for NodeID<'a>
+impl<'a> TryFrom<Pair<'a, Rule>> for NodeID
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -986,22 +980,23 @@ impl<'a> TryFrom<Pair<'a, Rule>> for NodeID<'a>
         let id = inners
             .next()
             .ok_or(ParseError::missing_pair(p, vec![Rule::node_id]))?
-            .as_str();
+            .as_str()
+            .to_string();
         let port = inners.next().map(Port::try_from).transpose()?;
         Ok(NodeID { id, port })
     }
 }
 
 /// This enum corresponds to the `port` non-terminal of the grammar.
-#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Copy, Clone)]
-pub enum Port<'a> {
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
+pub enum Port {
     /// The variant in which an ID is given, and possibly a compass point.
-    ID(&'a str, Option<CompassPt>),
+    ID(String, Option<CompassPt>),
     /// The variant in which only a compass point is given.
     Compass(CompassPt),
 }
 
-impl<'a> TryFrom<Pair<'a, Rule>> for Port<'a>
+impl<'a> TryFrom<Pair<'a, Rule>> for Port
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -1014,7 +1009,7 @@ impl<'a> TryFrom<Pair<'a, Rule>> for Port<'a>
             Rule::compass_pt => Ok(Port::Compass(CompassPt::try_from(inner)?)),
             Rule::ident => {
                 let opt_comp = inners.next().map(|p| CompassPt::try_from(p)).transpose()?;
-                Ok(Port::ID(inner.as_str(), opt_comp))
+                Ok(Port::ID(inner.as_str().to_string(), opt_comp))
             }
             r => Err(ParseError::expect_rule(
                 vec![Rule::compass_pt, Rule::ident],
@@ -1025,7 +1020,7 @@ impl<'a> TryFrom<Pair<'a, Rule>> for Port<'a>
 }
 
 #[cfg(feature = "display")]
-impl Display for Port<'_> {
+impl Display for Port {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         match self {
             Port::ID(name, Some(cpss)) => {
@@ -1043,16 +1038,16 @@ impl Display for Port<'_> {
 
 /// A subgraph. This corresponds to the `subgraph` non-terminal of the grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct Subgraph<'a, A = (&'a str, &'a str)> {
+pub struct Subgraph<A> {
     /// The (optional) identifier of the subgraph.
-    pub id: Option<&'a str>,
+    pub id: Option<String>,
     /// The statements that describe the subgraph.
-    pub stmts: StmtList<'a, A>,
+    pub stmts: StmtList<A>,
 }
 
-impl<'a, A> TryFrom<Pair<'a, Rule>> for Subgraph<'a, A>
+impl<'a, A> TryFrom<Pair<'a, Rule>> for Subgraph<A>
 where
-    AList<'a, A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
@@ -1062,7 +1057,7 @@ where
             vec![Rule::ident, Rule::stmt_list],
         ))?;
         let id = if let Rule::ident = inner.as_rule() {
-            let id_str = inner.as_str();
+            let id_str = inner.as_str().to_string();
             inner = inners
                 .next()
                 .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::stmt_list]))?;
@@ -1075,8 +1070,8 @@ where
     }
 }
 
-impl<'a, A> Subgraph<'a, A> {
-    fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Subgraph<'a, B> {
+impl<A> Subgraph<A> {
+    fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> Subgraph<B> {
         Subgraph {
             id: self.id,
             stmts: self
@@ -1087,7 +1082,7 @@ impl<'a, A> Subgraph<'a, A> {
         }
     }
 
-    fn into_graph(self, strict: bool, is_digraph: bool) -> Graph<'a, A> {
+    fn into_graph(self, strict: bool, is_digraph: bool) -> Graph<A> {
         Graph {
             strict,
             is_digraph,
@@ -1096,7 +1091,7 @@ impl<'a, A> Subgraph<'a, A> {
         }
     }
 
-    fn get_node_ids(&self) -> HashSet<NodeID<'a>> {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
         self.stmts.get_node_ids()
     }
 }
@@ -1213,7 +1208,7 @@ pub mod subgraph_free {
     use std::collections::HashSet;
 
     /// A graph, very similar to Ast::Graph, but can not contain subgraphs.
-    pub struct Graph<'a, A> {
+    pub struct Graph<A> {
         /// Specifies if the `Graph` is strict or not. A "strict" graph must not
         /// contain the same edge multiple times. Notice that, for undirected edge,
         /// an edge from `A` to `B` and an edge from `B` to `A` are equals.
@@ -1223,10 +1218,10 @@ pub mod subgraph_free {
         /// The name of the `Graph`, if any.
         pub name: Option<String>,
         /// The statements that describe the graph.
-        pub stmts: StmtList<'a, A>,
+        pub stmts: StmtList<A>,
     }
 
-    impl<'a, A> Graph<'a, A> {
+    impl<'a, A> Graph<A> {
         /// Filter and map attributes. The main intended usage of this function is
         /// to convert attributes as `&'a str` into an enum, e.g.
         /// to convert `["label"="whatever", "color"="foo"]` into
@@ -1234,8 +1229,8 @@ pub mod subgraph_free {
         ///
         /// To take into account non-standard attributes, the `Attr` enum has to be
         /// provided by the user.
-        pub fn filter_map<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Graph<'a, B> {
-            let new_stmts: StmtList<'a, B> = self.stmts.filter_map_attr(f);
+        pub fn filter_map<B>(self, f: &dyn Fn(A) -> Option<B>) -> Graph<B> {
+            let new_stmts: StmtList<B> = self.stmts.filter_map_attr(f);
             Graph {
                 strict: self.strict,
                 is_digraph: self.is_digraph,
@@ -1245,11 +1240,11 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::Graph<'a, A>> for Graph<'a, A>
+    impl<A> From<crate::ast::Graph<A>> for Graph<A>
     where
         A: Clone,
     {
-        fn from(g: crate::ast::Graph<'a, A>) -> Self {
+        fn from(g: crate::ast::Graph<A>) -> Self {
             Graph {
                 strict: g.strict,
                 is_digraph: g.is_digraph,
@@ -1262,13 +1257,13 @@ pub mod subgraph_free {
     /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
     /// grammar.
     #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-    pub struct StmtList<'a, A> {
+    pub struct StmtList<A> {
         /// The list of statements.
-        pub stmts: Vec<Stmt<'a, A>>,
+        pub stmts: Vec<Stmt<A>>,
     }
 
-    impl<'a, A> StmtList<'a, A> {
-        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<'a, B> {
+    impl<'a, A> StmtList<A> {
+        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> StmtList<B> {
             self.stmts
                 .into_iter()
                 .map(|stmt| stmt.filter_map_attr(f))
@@ -1276,8 +1271,8 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> IntoIterator for StmtList<'a, A> {
-        type Item = Stmt<'a, A>;
+    impl<'a, A> IntoIterator for StmtList<A> {
+        type Item = Stmt<A>;
         type IntoIter = std::vec::IntoIter<Self::Item>;
 
         fn into_iter(self) -> Self::IntoIter {
@@ -1285,19 +1280,19 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, 'b, A> IntoIterator for &'b StmtList<'a, A> {
-        type Item = &'b Stmt<'a, A>;
-        type IntoIter = std::slice::Iter<'b, Stmt<'a, A>>;
+    impl<'a, 'b, A> IntoIterator for &'b StmtList<A> {
+        type Item = &'b Stmt<A>;
+        type IntoIter = std::slice::Iter<'b, Stmt<A>>;
 
         fn into_iter(self) -> Self::IntoIter {
             self.stmts.iter()
         }
     }
 
-    impl<'a, A> FromIterator<Stmt<'a, A>> for StmtList<'a, A> {
+    impl<'a, A> FromIterator<Stmt<A>> for StmtList<A> {
         fn from_iter<T>(iter: T) -> Self
         where
-            T: IntoIterator<Item = Stmt<'a, A>>,
+            T: IntoIterator<Item = Stmt<A>>,
         {
             Self {
                 stmts: iter.into_iter().collect(),
@@ -1305,11 +1300,11 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::StmtList<'a, A>> for StmtList<'a, A>
+    impl<'a, A> From<crate::ast::StmtList<A>> for StmtList<A>
     where
         A: Clone,
     {
-        fn from(stmts: crate::ast::StmtList<'a, A>) -> Self {
+        fn from(stmts: crate::ast::StmtList<A>) -> Self {
             let mut v = Vec::new();
             for stmt in stmts {
                 match stmt {
@@ -1317,7 +1312,7 @@ pub mod subgraph_free {
                         v.push(Stmt::NodeStmt(n));
                     }
                     crate::ast::Stmt::EdgeStmt(e) => {
-                        let edges: Vec<EdgeStmt<'a, A>> = e.into();
+                        let edges: Vec<EdgeStmt<A>> = e.into();
                         for stmt in edges {
                             v.push(Stmt::EdgeStmt(stmt));
                         }
@@ -1329,7 +1324,7 @@ pub mod subgraph_free {
                         v.push(Stmt::IDEq(s1, s2));
                     }
                     crate::ast::Stmt::Subgraph(graph) => {
-                        let stmts: StmtList<'a, A> = graph.stmts.into();
+                        let stmts: StmtList<A> = graph.stmts.into();
                         for stmt in stmts {
                             v.push(stmt)
                         }
@@ -1343,21 +1338,21 @@ pub mod subgraph_free {
     /// A statement of the graph. This corresponds to the `stmt` non-terminal of the
     /// grammar.
     #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-    pub enum Stmt<'a, A> {
+    pub enum Stmt<A> {
         /// A node statement.
-        NodeStmt(NodeStmt<'a, A>),
+        NodeStmt(NodeStmt<A>),
         /// An edge statement.
-        EdgeStmt(EdgeStmt<'a, A>),
+        EdgeStmt(EdgeStmt<A>),
         /// An attribute statement.
-        AttrStmt(AttrStmt<'a, A>),
+        AttrStmt(AttrStmt<A>),
         /// An alias statement.
         IDEq(String, String),
     }
 
-    impl<'a, A> Stmt<'a, A> {
+    impl<'a, A> Stmt<A> {
         /// Convert a statement with attributes of type `A` into a statement with
         /// attributes of type `B`.
-        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<'a, B> {
+        fn filter_map_attr<B>(self, f: &'a dyn Fn(A) -> Option<B>) -> Stmt<B> {
             match self {
                 Stmt::NodeStmt(node) => Stmt::NodeStmt(node.filter_map_attr(f)),
                 Stmt::EdgeStmt(edge) => Stmt::EdgeStmt(edge.filter_map_attr(f)),
@@ -1383,7 +1378,7 @@ pub mod subgraph_free {
 
         /// Returns `Some(node)` if `self` if a `NodeStmt(node)`, and `None`
         /// otherwise.
-        pub fn get_node(self) -> Option<NodeStmt<'a, A>> {
+        pub fn get_node(self) -> Option<NodeStmt<A>> {
             if let Stmt::NodeStmt(node) = self {
                 Some(node)
             } else {
@@ -1408,7 +1403,7 @@ pub mod subgraph_free {
 
         /// Returns `Some(edge)` if `self` if a `EdgeStmt(edge)`, and `None`
         /// otherwise.
-        pub fn get_edge(self) -> Option<EdgeStmt<'a, A>> {
+        pub fn get_edge(self) -> Option<EdgeStmt<A>> {
             if let Stmt::EdgeStmt(edge) = self {
                 Some(edge)
             } else {
@@ -1433,7 +1428,7 @@ pub mod subgraph_free {
 
         /// Returns `Some(attr)` if `self` if a `AttrStmt(attr)`, and `None`
         /// otherwise.
-        pub fn get_attr(self) -> Option<AttrStmt<'a, A>> {
+        pub fn get_attr(self) -> Option<AttrStmt<A>> {
             if let Stmt::AttrStmt(attr) = self {
                 Some(attr)
             } else {
@@ -1460,17 +1455,17 @@ pub mod subgraph_free {
     /// The description of an edge. This corresponds to the `edge_stmt` non-terminal
     /// of the grammar.
     #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-    pub struct EdgeStmt<'a, A> {
+    pub struct EdgeStmt<A> {
         /// The origin of the edge.
-        pub from: NodeID<'a>,
+        pub from: NodeID,
         /// The destination of the edge.
-        pub next: EdgeRHS<'a>,
+        pub next: EdgeRHS,
         /// The attributes of the edge.
-        pub attr: Option<AttrList<'a, A>>,
+        pub attr: Option<AttrList<A>>,
     }
 
-    impl<'a, A> EdgeStmt<'a, A> {
-        fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<'a, B> {
+    impl<'a, A> EdgeStmt<A> {
+        fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<B> {
             EdgeStmt {
                 from: self.from,
                 next: self.next,
@@ -1479,11 +1474,11 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::EdgeStmt<'a, A>> for Vec<EdgeStmt<'a, A>>
+    impl<'a, A> From<crate::ast::EdgeStmt<A>> for Vec<EdgeStmt<A>>
     where
         A: Clone,
     {
-        fn from(edge: crate::ast::EdgeStmt<'a, A>) -> Vec<EdgeStmt<'a, A>> {
+        fn from(edge: crate::ast::EdgeStmt<A>) -> Vec<EdgeStmt<A>> {
             let edges = edge.flatten();
             let mut v = Vec::new();
 
@@ -1507,9 +1502,9 @@ pub mod subgraph_free {
                 for from in from_ids {
                     for to in &to_ids {
                         v.push(EdgeStmt {
-                            from,
+                            from: from.clone(),
                             next: EdgeRHS {
-                                to: *to,
+                                to: to.clone(),
                                 next: None,
                             },
                             attr: attr.clone(),
@@ -1527,10 +1522,10 @@ pub mod subgraph_free {
     /// `A -> B -> C`.
     /// Notice that, contrary to Ast::EdgeRHS, Ast::FlatGraph::EdgeRHS can not contain a subgraph.
     #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-    pub struct EdgeRHS<'a> {
+    pub struct EdgeRHS {
         /// The identifier of the destination of the edge.
-        pub to: NodeID<'a>,
+        pub to: NodeID,
         /// A possible chained RHS.
-        pub next: Option<Box<EdgeRHS<'a>>>,
+        pub next: Option<Box<EdgeRHS>>,
     }
 }
