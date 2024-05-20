@@ -175,6 +175,8 @@ where
 }
 
 impl Graph<(String, String)> {
+// Those errors are rarely return, so we can afford the size.
+#[allow(clippy::result_large_err)]
     /// Parses a graph from a file, which path is given. Notice that when doing so, attributes are
     /// of type `(String, String)`, not the default `(&'a str, &'a str)`, since we are reading and taking
     /// ownership of the content of the file.
@@ -282,7 +284,7 @@ impl<'a, A> StmtList<A> {
     }
 }
 
-impl<'a, A> IntoIterator for StmtList<A> {
+impl<A> IntoIterator for StmtList<A> {
     type Item = Stmt<A>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -291,16 +293,16 @@ impl<'a, A> IntoIterator for StmtList<A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b StmtList<A> {
-    type Item = &'b Stmt<A>;
-    type IntoIter = std::slice::Iter<'b, Stmt<A>>;
+impl<'a, A> IntoIterator for &'a StmtList<A> {
+    type Item = &'a Stmt<A>;
+    type IntoIter = std::slice::Iter<'a, Stmt<A>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.stmts.iter()
     }
 }
 
-impl<'a, A> FromIterator<Stmt<A>> for StmtList<A> {
+impl<A> FromIterator<Stmt<A>> for StmtList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
         T: IntoIterator<Item = Stmt<A>>,
@@ -542,7 +544,7 @@ where
     }
 }
 
-impl<'a, A> AttrStmt<A> {
+impl<A> AttrStmt<A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrStmt<B> {
         match self {
             AttrStmt::Graph(attr) => AttrStmt::Graph(attr.filter_map_attr(f)),
@@ -590,7 +592,7 @@ where
     }
 }
 
-impl<'a, A> AttrList<A> {
+impl<A> AttrList<A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AttrList<B> {
         AttrList {
             elems: self
@@ -613,7 +615,7 @@ impl<'a, A> AttrList<A> {
     }
 }
 
-impl<'a, A> FromIterator<AList<A>> for AttrList<A> {
+impl<A> FromIterator<AList<A>> for AttrList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
         T: IntoIterator<Item = AList<A>>,
@@ -624,7 +626,7 @@ impl<'a, A> FromIterator<AList<A>> for AttrList<A> {
     }
 }
 
-impl<'a, A> IntoIterator for AttrList<A> {
+impl<A> IntoIterator for AttrList<A> {
     type Item = AList<A>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -633,9 +635,9 @@ impl<'a, A> IntoIterator for AttrList<A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b AttrList<A> {
-    type Item = &'b AList<A>;
-    type IntoIter = std::slice::Iter<'b, AList<A>>;
+impl<'a, A> IntoIterator for &'a AttrList<A> {
+    type Item = &'a AList<A>;
+    type IntoIter = std::slice::Iter<'a, AList<A>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.elems.iter()
@@ -715,7 +717,7 @@ impl<'a> TryFrom<Pair<'a, Rule>> for AList<(String, String)> {
     }
 }
 
-impl<'a, A> AList<A> {
+impl<A> AList<A> {
     pub(crate) fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> AList<B> {
         AList {
             elems: self.into_iter().filter_map(f).collect(),
@@ -735,7 +737,7 @@ impl<'a, A> AList<A> {
     }
 }
 
-impl<'a, A> FromIterator<A> for AList<A> {
+impl<A> FromIterator<A> for AList<A> {
     fn from_iter<T>(iter: T) -> Self
     where
         T: IntoIterator<Item = A>,
@@ -746,7 +748,7 @@ impl<'a, A> FromIterator<A> for AList<A> {
     }
 }
 
-impl<'a, A> IntoIterator for AList<A> {
+impl<A> IntoIterator for AList<A> {
     type Item = A;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -755,23 +757,23 @@ impl<'a, A> IntoIterator for AList<A> {
     }
 }
 
-impl<'a, 'b, A> IntoIterator for &'b AList<A> {
-    type Item = &'b A;
-    type IntoIter = std::slice::Iter<'b, A>;
+impl<'a, A> IntoIterator for &'a AList<A> {
+    type Item = &'a A;
+    type IntoIter = std::slice::Iter<'a, A>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.elems.iter()
     }
 }
 
-impl<'a, A> From<AttrList<A>> for AList<A> {
+impl<A> From<AttrList<A>> for AList<A> {
     fn from(attr: AttrList<A>) -> Self {
         attr.into_iter().flatten().collect()
     }
 }
 
-impl<'a, 'b, A> From<&'b AttrList<A>> for AList<&'b A> {
-    fn from(attr: &'b AttrList<A>) -> Self {
+impl<'a, A> From<&'a AttrList<A>> for AList<&'a A> {
+    fn from(attr: &'a AttrList<A>) -> Self {
         attr.into_iter().flatten().collect()
     }
 }
@@ -980,7 +982,7 @@ where
     }
 }
 
-impl<'a, A> NodeStmt<A> {
+impl<A> NodeStmt<A> {
     fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> NodeStmt<B> {
         NodeStmt {
             node: self.node,
@@ -1258,7 +1260,7 @@ pub mod subgraph_free {
         pub stmts: StmtList<A>,
     }
 
-    impl<'a, A> Graph<A> {
+    impl<A> Graph<A> {
         /// Filter and map attributes. The main intended usage of this function is
         /// to convert attributes as `&'a str` into an enum, e.g.
         /// to convert `["label"="whatever", "color"="foo"]` into
@@ -1308,7 +1310,7 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> IntoIterator for StmtList<A> {
+    impl<A> IntoIterator for StmtList<A> {
         type Item = Stmt<A>;
         type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -1317,16 +1319,16 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, 'b, A> IntoIterator for &'b StmtList<A> {
-        type Item = &'b Stmt<A>;
-        type IntoIter = std::slice::Iter<'b, Stmt<A>>;
+    impl<'a, A> IntoIterator for &'a StmtList<A> {
+        type Item = &'a Stmt<A>;
+        type IntoIter = std::slice::Iter<'a, Stmt<A>>;
 
         fn into_iter(self) -> Self::IntoIter {
             self.stmts.iter()
         }
     }
 
-    impl<'a, A> FromIterator<Stmt<A>> for StmtList<A> {
+    impl<A> FromIterator<Stmt<A>> for StmtList<A> {
         fn from_iter<T>(iter: T) -> Self
         where
             T: IntoIterator<Item = Stmt<A>>,
@@ -1337,7 +1339,7 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::StmtList<A>> for StmtList<A>
+    impl<A> From<crate::ast::StmtList<A>> for StmtList<A>
     where
         A: Clone,
     {
@@ -1501,7 +1503,7 @@ pub mod subgraph_free {
         pub attr: Option<AttrList<A>>,
     }
 
-    impl<'a, A> EdgeStmt<A> {
+    impl<A> EdgeStmt<A> {
         fn filter_map_attr<B>(self, f: &dyn Fn(A) -> Option<B>) -> EdgeStmt<B> {
             EdgeStmt {
                 from: self.from,
@@ -1511,7 +1513,7 @@ pub mod subgraph_free {
         }
     }
 
-    impl<'a, A> From<crate::ast::EdgeStmt<A>> for Vec<EdgeStmt<A>>
+    impl<A> From<crate::ast::EdgeStmt<A>> for Vec<EdgeStmt<A>>
     where
         A: Clone,
     {

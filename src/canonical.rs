@@ -70,7 +70,7 @@ where
     }
 }
 
-impl<'a, A> Graph<A> {
+impl<A> Graph<A> {
     /// Filter and map attributes. The main intended usage of this function is
     /// to convert attributes as `&'a str` into an enum, e.g.
     /// to convert `["label"="whatever", "color"="foo"]` into
@@ -101,7 +101,7 @@ impl<'a, A> Graph<A> {
     }
 }
 
-impl<'a, A, G> From<G> for Graph<A>
+impl<A, G> From<G> for Graph<A>
 where
     G: Into<AstGraph<A>>,
     A: Clone,
@@ -145,7 +145,7 @@ where
 #[cfg(feature = "petgraph")]
 use petgraph::graph::Graph as PetGraph;
 #[cfg(feature = "petgraph")]
-impl<'a, A> Into<PetGraph<Node<A>, AList<A>>> for Graph<A> {
+impl<A> Into<PetGraph<Node<A>, AList<A>>> for Graph<A> {
     fn into(self) -> PetGraph<Node<A>, AList<A>> {
         let mut graph = PetGraph::new();
         let mut node_indices = HashMap::new();
@@ -173,7 +173,7 @@ pub struct Node<A> {
     pub attr: AList<A>,
 }
 
-impl<'a, A> From<NodeStmt<A>> for Node<A> {
+impl<A> From<NodeStmt<A>> for Node<A> {
     fn from(stmt: NodeStmt<A>) -> Self {
         Node {
             id: stmt.node.id.to_string(),
@@ -183,7 +183,7 @@ impl<'a, A> From<NodeStmt<A>> for Node<A> {
     }
 }
 
-impl<'a, A> From<&NodeID> for Node<A> {
+impl<A> From<&NodeID> for Node<A> {
     fn from(node: &NodeID) -> Self {
         Node {
             id: node.id.to_string(),
@@ -193,7 +193,7 @@ impl<'a, A> From<&NodeID> for Node<A> {
     }
 }
 
-impl<'a, A> Node<A> {
+impl<A> Node<A> {
     fn map<F, B>(self, f: F) -> Node<B>
     where
         F: Fn(A) -> Option<B>,
@@ -232,7 +232,7 @@ pub struct NodeSet<A> {
     pub set: HashMap<String, Node<A>>,
 }
 
-impl<'a, A> NodeSet<A> {
+impl<A> NodeSet<A> {
     fn insert_if_absent(&mut self, id: String, or: Node<A>) {
         // TODO: clarify what happens if id != or.id
         if self.set.get(&id).is_none() {
@@ -253,7 +253,7 @@ impl<'a, A> NodeSet<A> {
     }
 }
 
-impl<'a, A, I> From<I> for NodeSet<A>
+impl<A, I> From<I> for NodeSet<A>
 where
     I: IntoIterator<Item = NodeStmt<A>>,
 {
@@ -287,7 +287,7 @@ pub struct EdgeSet<A> {
     pub set: Vec<Edge<A>>,
 }
 
-impl<'a, A> EdgeSet<A> {
+impl<A> EdgeSet<A> {
     fn empty() -> Self {
         Self { set: Vec::new() }
     }
@@ -301,7 +301,7 @@ impl<'a, A> EdgeSet<A> {
     }
 }
 
-impl<'a, A> AddAssign for EdgeSet<A> {
+impl<A> AddAssign for EdgeSet<A> {
     fn add_assign(&mut self, mut rhs: Self) {
         self.set.append(&mut rhs.set)
     }
@@ -355,7 +355,7 @@ impl<A> Edge<A> {
     }
 }
 
-impl<'a, A> From<(EdgeStmt<A>, &mut NodeSet<A>)> for EdgeSet<A>
+impl<A> From<(EdgeStmt<A>, &mut NodeSet<A>)> for EdgeSet<A>
 where
     A: Clone,
 {
@@ -391,7 +391,7 @@ where
     }
 }
 
-impl<'a, A, I> From<(I, &mut NodeSet<A>)> for EdgeSet<A>
+impl<A, I> From<(I, &mut NodeSet<A>)> for EdgeSet<A>
 where
     I: IntoIterator<Item = EdgeStmt<A>>,
     A: Clone,
@@ -438,7 +438,7 @@ impl<A> AttrStmt<A> {
     }
 }
 
-impl<'a, A> From<AstAttrStmt<A>> for Vec<AttrStmt<A>> {
+impl<A> From<AstAttrStmt<A>> for Vec<AttrStmt<A>> {
     fn from(val: AstAttrStmt<A>) -> Self {
         match val {
             AstAttrStmt::Graph(list) => {
