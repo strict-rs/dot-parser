@@ -52,7 +52,7 @@ fn main() {
 
 This crate was written by 
 [Martin Vassor](mailto:martin@vassor.org?subject=[dot-parser]), member of
-the [Mobility Reading Group](mrg.cs.ox.ac.uk/) at the [University of
+the [Mobility Reading Group](https://mrg.cs.ox.ac.uk/) at the [University of
 Oxford](https://www.ox.ac.uk/) (formerly at [Imperial College,
 London](https://www.imperial.ac.uk/)).
 
