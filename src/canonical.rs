@@ -13,7 +13,7 @@ use std::ops::AddAssign;
 #[cfg(feature = "display")]
 use std::fmt::{Display, Formatter};
 
-use crate::ast::subgraph_free::{
+use crate::subgraph_free::{
     AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
 
