@@ -12,6 +12,11 @@ use std::fmt::{Display, Formatter};
 use std::iter::FromIterator;
 use std::path::Path;
 
+#[cfg(feature = "to_tokens")]
+use quote::{ToTokens, quote, TokenStreamExt};
+#[cfg(feature = "to_tokens")]
+use proc_macro2::*;
+
 mod parser {
     use pest_derive::Parser;
 
@@ -1244,3 +1249,20 @@ impl<'a> TryFrom<Pair<'a, Rule>> for CompassPt {
     }
 }
 
+impl ToTokens for CompassPt {
+      fn to_tokens(&self, tokens: &mut TokenStream) {
+          let new_tokens = match self {
+            CompassPt::N => quote!{ dot_parser::ast::CompassPt::N},
+            CompassPt::NE => quote!{ dot_parser::ast::CompassPt::NE},
+            CompassPt::E => quote!{ dot_parser::ast::CompassPt::E},
+            CompassPt::SE => quote!{ dot_parser::ast::CompassPt::SE},
+            CompassPt::S => quote!{ dot_parser::ast::CompassPt::S},
+            CompassPt::SW => quote!{ dot_parser::ast::CompassPt::SW},
+            CompassPt::W => quote!{ dot_parser::ast::CompassPt::W},
+            CompassPt::NW => quote!{ dot_parser::ast::CompassPt::NW},
+            CompassPt::C => quote!{ dot_parser::ast::CompassPt::C},
+            CompassPt::Underscore => quote!{ dot_parser::ast::CompassPt::Underscore},
+          };
+          tokens.append_all(new_tokens);
+      }
+}
