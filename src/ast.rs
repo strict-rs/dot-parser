@@ -1133,7 +1133,8 @@ impl<A> Subgraph<A> {
         }
     }
 
-    pub fn into_graph(self, strict: bool, is_digraph: bool) -> Graph<A> {
+    /// Extract a subgraph as a standalone graph.
+    pub (in crate) fn into_graph(self, strict: bool, is_digraph: bool) -> Graph<A> {
         Graph {
             strict,
             is_digraph,
@@ -1142,7 +1143,7 @@ impl<A> Subgraph<A> {
         }
     }
 
-    pub fn get_node_ids(&self) -> HashSet<NodeID> {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
         self.stmts.get_node_ids()
     }
 }
