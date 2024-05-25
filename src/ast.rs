@@ -87,13 +87,27 @@ impl Display for ParseError<'_> {
     }
 }
 
+impl Error for ParseError<'_> {}
+
 /// An error that can occur when reading from a file.
+#[derive(Debug)]
 pub enum GraphFromFileError {
     /// The error occured when manipulating the file (e.g. the file does not exist).
     FileError(std::io::Error),
     /// The error occured when parsing the file (e.g. the pest parser returned an error).
     PestParseError(pest::error::Error<Rule>)
 }
+
+impl Display for GraphFromFileError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        match self {
+            Self::FileError(e) => write!(f, "{}", e),
+            Self::PestParseError(e) => write!(f, "{}", e),
+        }
+    }
+}
+
+impl Error for GraphFromFileError {}
 
 impl From<std::io::Error> for GraphFromFileError {
     fn from(e: std::io::Error) -> Self {
@@ -106,8 +120,6 @@ impl From<pest::error::Error<Rule>> for GraphFromFileError {
         Self::PestParseError(e)
     }
 }
-
-impl Error for ParseError<'_> {}
 
 #[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
 /// This structure is an AST for the DOT graph language.  The generic `A`
