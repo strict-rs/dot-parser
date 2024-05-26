@@ -1155,8 +1155,8 @@ impl ToTokens for NodeStmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let node = &self.node;
         let attrs = match &self.attr {
-            Some(a) => quote! { std::option::Some(#a) },
-            None => quote! { std::option::None }
+            Some(a) => quote! { std::option::Option::Some(#a) },
+            None => quote! { std::option::Option::None }
         };
         let tokens = quote! {
             dot_parser::ast::NodeStmt {
