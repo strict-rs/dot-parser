@@ -93,6 +93,16 @@ pub fn from_dot_file(input: proc_macro::TokenStream) -> proc_macro::TokenStream 
 
 /// Similar to [from_dot_file!], but reads the DOT graph from a given literal instead of reading it
 /// from a file.
+///
+/// ```
+/// use dot_parser_macros::from_dot_string;
+/// use petgraph::graph::Graph as PetGraph;
+/// use dot_parser::canonical::Graph as CanonicalGraph;
+///
+/// let petgraph: PetGraph<_, _> =
+///     CanonicalGraph::from(from_dot_string!("digraph { A -> B}")).into();
+/// println!("{:#?}", petgraph);
+/// ```
 #[proc_macro]
 pub fn from_dot_string(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = proc_macro2::TokenStream::from(input);
