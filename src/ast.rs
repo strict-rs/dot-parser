@@ -144,6 +144,28 @@ pub struct Graph<A> {
     /// The statements that describe the graph.
     pub stmts: StmtList<A>,
 }
+
+impl ToTokens for Graph<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let name = match &self.name {
+            Some(name) => quote! { std::option::Option::Some( #name.to_string() ) },
+            None => quote! { std::option::Option::None },
+        };
+        let strict = self.strict;
+        let is_digraph = self.is_digraph;
+        let stmts = &self.stmts;
+        let tokens = quote! {
+            dot_parser::ast::Graph {
+                strict: #strict,
+                is_digraph: #is_digraph,
+                name: #name,
+                stmts: #stmts
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for Graph<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
@@ -259,6 +281,18 @@ pub struct StmtList<A> {
     pub stmts: Vec<Stmt<A>>,
 }
 
+impl ToTokens for StmtList<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let stmts = &self.stmts;
+        let tokens = quote! {
+            dot_parser::ast::StmtList {
+                stmts: vec![ #( #stmts ),* ],
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for StmtList<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
@@ -344,6 +378,39 @@ pub enum Stmt<A> {
     IDEq(String, String),
     /// A subgraph.
     Subgraph(Subgraph<A>),
+}
+
+impl ToTokens for Stmt<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let tokens = match &self {
+            Self::NodeStmt(stmt) => {
+                quote! {
+                    dot_parser::ast::Stmt::NodeStmt( #stmt )
+                }
+            },
+            Self::EdgeStmt(stmt) => {
+                quote! {
+                    dot_parser::ast::Stmt::EdgeStmt( #stmt )
+                }
+            },
+            Self::AttrStmt(stmt) => {
+                quote! {
+                    dot_parser::ast::Stmt::AttrStmt( #stmt )
+                }
+            },
+            Self::IDEq(s1, s2) => {
+                quote!{
+                    dot_parser::ast::Stmt::IDEq( #s1.to_string(), #s2.to_string() )
+                }
+            },
+            Self::Subgraph(sub) => {
+                quote!{
+                    dot_parser::ast::Stmt::Subgraph( #sub )
+                }
+            },
+        };
+        ts.append_all(tokens);
+    }
 }
 
 impl<'a, A> TryFrom<Pair<'a, Rule>> for Stmt<A>
@@ -843,6 +910,36 @@ pub struct EdgeStmt<A> {
     pub attr: Option<AttrList<A>>,
 }
 
+impl ToTokens for EdgeStmt<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let from = match &self.from {
+            Either::Left(id) => {
+                quote!{ either::Either::Left( #id ) }
+            },
+            Either::Right(sub) => {
+                quote!{ either::Either::Right( #sub ) }
+            },
+        };
+        let attr = match &self.attr {
+            Some(attr) => {
+                quote!{ std::option::Option::Some( #attr ) }
+            },
+            None => {
+                quote!{ std::option::Option::None }
+            },
+        };
+        let next = &self.next;
+        let tokens = quote! {
+            dot_parser::ast::EdgeStmt {
+                from: #from,
+                next: #next,
+                attr: #attr,
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeStmt<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
@@ -947,6 +1044,32 @@ pub struct EdgeRHS<A> {
     pub to: Either<NodeID, Subgraph<A>>,
     /// A possible chained RHS.
     pub next: Option<Box<EdgeRHS<A>>>,
+}
+
+impl ToTokens for EdgeRHS<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let to = match &self.to {
+            Either::Left(id) => quote!{ either::Either::Left( #id ) },
+            Either::Right(sub) => quote!{ either::Either::Right( #sub ) },
+        };
+        let next = match &self.next {
+            Some(next) => quote! {
+                std::option::Option::Some(
+                    std::boxed::Box::new( #next )
+                )
+            },
+            None => quote! {
+                std::option::Option::None
+            }
+        };
+        let tokens = quote! {
+            dot_parser::ast::EdgeRHS {
+                to: #to,
+                next: #next,
+            }
+        };
+        ts.append_all(tokens);
+    }
 }
 
 impl<'a, A> TryFrom<Pair<'a, Rule>> for EdgeRHS<A>
@@ -1190,6 +1313,23 @@ pub struct Subgraph<A> {
     pub id: Option<String>,
     /// The statements that describe the subgraph.
     pub stmts: StmtList<A>,
+}
+
+impl ToTokens for Subgraph<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let id = match &self.id {
+            Some(s) => quote!{ std::option::Some(#s) },
+            None => quote! { std::option::None },
+        };
+        let stmts = &self.stmts;
+        let tokens = quote! {
+            dot_parser::ast::Subgraph {
+                id: #id,
+                stmts: #stmts,
+            }
+        };
+        ts.append_all(tokens);
+    }
 }
 
 impl<'a, A> TryFrom<Pair<'a, Rule>> for Subgraph<A>
