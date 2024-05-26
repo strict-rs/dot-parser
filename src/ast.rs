@@ -1052,6 +1052,27 @@ pub enum Port {
     Compass(CompassPt),
 }
 
+impl ToTokens for Port {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let tokens = match self {
+            Port::ID(s, cpss) => {
+                match cpss {
+                    Some(cpss) => {
+                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::Option::Some(#cpss)) }
+                    },
+                    None => {
+                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::Option::None) }
+                    }
+                }
+            },
+            Port::Compass(cpss) => {
+                quote!{ dot_parser::ast::Port::Compass(#cpss) }
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a> TryFrom<Pair<'a, Rule>> for Port
 {
     type Error = ParseError<'a>;
