@@ -56,7 +56,7 @@ the [Mobility Reading Group](https://mrg.cs.ox.ac.uk/) at the [University of
 Oxford](https://www.ox.ac.uk/) (formerly at [Imperial College,
 London](https://www.imperial.ac.uk/)).
 
-The work is supported by EPSRC
+Initial development of this work (up to v0.1.3) was supported by EPSRC
 [EP/T006544/1](https://gow.epsrc.ukri.org/NGBOViewGrant.aspx?GrantRef=EP/T006544/1),
 [EP/K011715/1](https://gow.epsrc.ukri.org/NGBOViewGrant.aspx?GrantRef=EP/K011715/1),
 [EP/K034413/1](https://gow.epsrc.ukri.org/NGBOViewGrant.aspx?GrantRef=EP/K034413/1),
