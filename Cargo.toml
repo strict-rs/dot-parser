@@ -9,7 +9,7 @@ readme = "README.md"
 keywords = ["graphviz", "dot", "parser", "graph", "dotfile"]
 categories = ["parser-implementations"]
 license = "GPL-2.0-or-later"
-repository = "https://framagit.org/Bromind/dot-parser"
+repository = "https://codeberg.org/bromind/dot-parser.git"
 
 [dependencies]
 pest = "*"
