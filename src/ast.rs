@@ -669,6 +669,19 @@ pub struct AList<A> {
     pub elems: Vec<A>,
 }
 
+impl ToTokens for AList<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let elems = &self.elems;
+        let elems = elems.iter().map(|(s1, s2)| quote!{ (#s1, #s2) });
+        let tokens = quote! {
+            AList {
+                elems: vec![ #( #elems ),* ]
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 #[cfg(feature = "display")]
 impl<A> Display for AList<A>
 where
