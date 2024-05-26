@@ -57,14 +57,14 @@ where
             write!(f, "{}", name)?;
         }
 
-        write!(f, "{{\n")?;
+        writeln!(f, "{{")?;
         for stmt in &self.attr {
-            write!(f, "{}\n", stmt)?;
+            writeln!(f, "{}", stmt)?;
         }
 
         write!(f, "{}", self.nodes)?;
         write!(f, "{}", self.edges)?;
-        write!(f, "}}\n")?;
+        writeln!(f, "}}")?;
 
         Result::Ok(())
     }
@@ -273,7 +273,7 @@ where
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         for (_, node) in &self.set {
-            write!(f, "{}\n", node)?;
+            writeln!(f, "{}", node)?;
         }
 
         Ok(())
@@ -314,7 +314,7 @@ where
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         for edge in &self.set {
-            write!(f, "{}\n", edge)?;
+            writeln!(f, "{}", edge)?;
         }
         Ok(())
     }
