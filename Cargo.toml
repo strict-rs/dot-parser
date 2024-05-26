@@ -7,7 +7,7 @@ edition = "2021"
 description = "This library provides a parser for the DOT/Graphviz graph description language, as well as useful functions to transform those graphs."
 readme = "README.md"
 keywords = ["graphviz", "dot", "parser", "graph", "dotfile"]
-categories = ["parser-implementations"]
+categories = ["parser-implementations", "encoding"]
 license = "GPL-2.0-or-later"
 repository = "https://codeberg.org/bromind/dot-parser.git"
 
