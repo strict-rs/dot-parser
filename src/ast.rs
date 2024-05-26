@@ -531,6 +531,17 @@ pub enum AttrStmt<A> {
     Edge(AttrList<A>),
 }
 
+impl ToTokens for AttrStmt<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+          let new_tokens = match self {
+            AttrStmt::Graph(attrs) => quote!{ dot_parser::ast::AttrStmt::Graph(#attrs) },
+            AttrStmt::Node(attrs) => quote!{ dot_parser::ast::AttrStmt::Node(#attrs) },
+            AttrStmt::Edge(attrs) => quote!{ dot_parser::ast::AttrStmt::Edge(#attrs) },
+          };
+          ts.append_all(new_tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrStmt<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
