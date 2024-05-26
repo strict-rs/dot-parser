@@ -1262,10 +1262,10 @@ impl ToTokens for Port {
             Port::ID(s, cpss) => {
                 match cpss {
                     Some(cpss) => {
-                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::Option::Some(#cpss)) }
+                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::option::Option::Some(#cpss)) }
                     },
                     None => {
-                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::Option::None) }
+                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::option::Option::None) }
                     }
                 }
             },
