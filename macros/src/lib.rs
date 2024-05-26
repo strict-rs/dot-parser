@@ -1,3 +1,5 @@
+//! This crate provides a single macro [from_dot!], which helps parsing graph files at compile
+//! time.
 use std::convert::TryFrom;
 extern crate proc_macro;
 use dot_parser::ast::Graph;
