@@ -145,6 +145,7 @@ pub struct Graph<A> {
     pub stmts: StmtList<A>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for Graph<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let name = match &self.name {
@@ -281,6 +282,7 @@ pub struct StmtList<A> {
     pub stmts: Vec<Stmt<A>>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for StmtList<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let stmts = &self.stmts;
@@ -380,6 +382,7 @@ pub enum Stmt<A> {
     Subgraph(Subgraph<A>),
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for Stmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let tokens = match &self {
@@ -598,6 +601,7 @@ pub enum AttrStmt<A> {
     Edge(AttrList<A>),
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for AttrStmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
           let new_tokens = match self {
@@ -660,6 +664,7 @@ pub struct AttrList<A> {
     pub elems: Vec<AList<A>>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for AttrList<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let elems = &self.elems;
@@ -759,6 +764,7 @@ pub struct AList<A> {
     pub elems: Vec<A>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for AList<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let elems = &self.elems;
@@ -910,6 +916,7 @@ pub struct EdgeStmt<A> {
     pub attr: Option<AttrList<A>>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for EdgeStmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let from = match &self.from {
@@ -1046,6 +1053,7 @@ pub struct EdgeRHS<A> {
     pub next: Option<Box<EdgeRHS<A>>>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for EdgeRHS<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let to = match &self.to {
@@ -1141,6 +1149,7 @@ pub struct NodeStmt<A> {
     pub attr: Option<AttrList<A>>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for NodeStmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let node = &self.node;
@@ -1204,6 +1213,7 @@ pub struct NodeID {
     pub port: Option<Port>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for NodeID {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let id = &self.id;
@@ -1245,6 +1255,7 @@ pub enum Port {
     Compass(CompassPt),
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for Port {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let tokens = match self {
@@ -1315,6 +1326,7 @@ pub struct Subgraph<A> {
     pub stmts: StmtList<A>,
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for Subgraph<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let id = match &self.id {
@@ -1480,6 +1492,7 @@ impl<'a> TryFrom<Pair<'a, Rule>> for CompassPt {
     }
 }
 
+#[cfg(feature = "to_tokens")]
 impl ToTokens for CompassPt {
       fn to_tokens(&self, tokens: &mut TokenStream) {
           let new_tokens = match self {
