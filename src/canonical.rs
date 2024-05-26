@@ -272,7 +272,7 @@ where
     A: Display,
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
-        for (_, node) in &self.set {
+        for node in self.set.values() {
             writeln!(f, "{}", node)?;
         }
 
