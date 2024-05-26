@@ -1028,6 +1028,23 @@ pub struct NodeID {
     pub port: Option<Port>,
 }
 
+impl ToTokens for NodeID {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let id = &self.id;
+        let port = match &self.port {
+            Some(port) => quote!{ std::Option::Some(#port) },
+            None => quote! { std::Option::None },
+        };
+        let tokens = quote!{
+            dot_parser::ast::NodeID {
+                id: #id.to_string(),
+                port: #port,
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a> TryFrom<Pair<'a, Rule>> for NodeID
 {
     type Error = ParseError<'a>;
