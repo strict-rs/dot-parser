@@ -5,6 +5,7 @@
 use pest::iterators::Pair;
 use pest::Parser;
 
+pub use either;
 use either::Either;
 use std::collections::HashSet;
 use std::error::Error;
@@ -156,7 +157,7 @@ impl ToTokens for Graph<(String, String)> {
         let is_digraph = self.is_digraph;
         let stmts = &self.stmts;
         let tokens = quote! {
-            dot_parser::ast::Graph {
+            dot_parser::ast::Graph::<(String, String)> {
                 strict: #strict,
                 is_digraph: #is_digraph,
                 name: #name,
@@ -921,10 +922,10 @@ impl ToTokens for EdgeStmt<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let from = match &self.from {
             Either::Left(id) => {
-                quote!{ either::Either::Left( #id ) }
+                quote!{ dot_parser::ast::either::Either::Left( #id ) }
             },
             Either::Right(sub) => {
-                quote!{ either::Either::Right( #sub ) }
+                quote!{ dot_parser::ast::either::Either::Right( #sub ) }
             },
         };
         let attr = match &self.attr {
@@ -1057,8 +1058,8 @@ pub struct EdgeRHS<A> {
 impl ToTokens for EdgeRHS<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let to = match &self.to {
-            Either::Left(id) => quote!{ either::Either::Left( #id ) },
-            Either::Right(sub) => quote!{ either::Either::Right( #sub ) },
+            Either::Left(id) => quote!{ dot_parser::ast::either::Either::Left( #id ) },
+            Either::Right(sub) => quote!{ dot_parser::ast::either::Either::Right( #sub ) },
         };
         let next = match &self.next {
             Some(next) => quote! {
