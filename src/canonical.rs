@@ -145,15 +145,15 @@ where
 #[cfg(feature = "petgraph")]
 use petgraph::graph::Graph as PetGraph;
 #[cfg(feature = "petgraph")]
-impl<A> Into<PetGraph<Node<A>, AList<A>>> for Graph<A> {
-    fn into(self) -> PetGraph<Node<A>, AList<A>> {
+impl<A> From<Graph<A>> for PetGraph<Node<A>, AList<A>> {
+    fn from(val: Graph<A>) -> Self {
         let mut graph = PetGraph::new();
         let mut node_indices = HashMap::new();
-        for node in self.nodes.set {
+        for node in val.nodes.set {
             let ni = graph.add_node(node.1);
             node_indices.insert(node.0, ni);
         }
-        for edge in self.edges.set {
+        for edge in val.edges.set {
             let from_ni = node_indices.get(&edge.from).unwrap();
             let to_ni = node_indices.get(&edge.to).unwrap();
             graph.add_edge(*from_ni, *to_ni, edge.attr);
