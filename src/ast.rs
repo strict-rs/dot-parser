@@ -697,7 +697,7 @@ impl ToTokens for AList<(String, String)> {
         let elems = &self.elems;
         let elems = elems.iter().map(|(s1, s2)| quote!{ (#s1, #s2) });
         let tokens = quote! {
-            AList {
+            dot_parser::ast::AList {
                 elems: vec![ #( #elems ),* ]
             }
         };
