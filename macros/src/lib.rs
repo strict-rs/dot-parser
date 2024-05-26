@@ -1,8 +1,8 @@
 use std::convert::TryFrom;
 extern crate proc_macro;
-use quote::quote;
-use litrs::StringLit;
 use dot_parser::ast::Graph;
+use litrs::StringLit;
+use quote::quote;
 
 /// Imports a DOT graph contained in a file.
 ///
@@ -20,14 +20,14 @@ use dot_parser::ast::Graph;
 ///  - the file can not be read; or
 ///  - the content of the file is not a valid DOT graph.
 ///
-/// For example, provided that the file `/tmp/graph.dot` contains: 
+/// For example, provided that the file `/tmp/graph.dot` contains:
 /// ```ignore
 /// digraph {
 /// A -> B
 /// }
 /// ```
 ///
-/// Using: 
+/// Using:
 /// ```ignore
 /// # use dot_parser_macros::from_dot;
 /// let graph = from_dot!("/tmp/graph.dot");
@@ -71,7 +71,7 @@ pub fn from_dot(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
             }
         };
         println!("{:?}", output);
-        return proc_macro::TokenStream::from(output)
+        return proc_macro::TokenStream::from(output);
     }
     let token = tokens.into_iter().next().unwrap();
     let str_lit = match StringLit::try_from(token) {
@@ -81,11 +81,11 @@ pub fn from_dot(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let graph = match Graph::from_file(str_lit.value()) {
         Err(f) => {
             let msg = format!("{}", f);
-            return quote!{ compile_error!(#msg)}.into()
-        },
+            return quote! { compile_error!(#msg)}.into();
+        }
         Ok(graph) => graph,
     };
 
     let output: proc_macro2::TokenStream = quote! { #graph };
-    return proc_macro::TokenStream::from(output)
+    proc_macro::TokenStream::from(output)
 }
