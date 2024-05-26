@@ -582,6 +582,18 @@ pub struct AttrList<A> {
     pub elems: Vec<AList<A>>,
 }
 
+impl ToTokens for AttrList<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let elems = &self.elems;
+        let tokens = quote! {
+            dot_parser::ast::AttrList {
+                elems: vec![ #( #elems ),* ]
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for AttrList<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
