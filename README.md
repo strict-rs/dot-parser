@@ -20,12 +20,11 @@ In your Rust source file (to be adapted depending on your needs):
 use dot_parser::*;
 ```
 
-Then, a file can be parsed using the `read_dot` method of `dot_parser::ast::Graph`:
+Then, a file can be parsed using the `read_dot` method of `dot_parser::ast::Graph`. Parsing a file can fail if there is an issue with opening and reading the file, or if the content of the file is not a valid Graphviz graph.
 
 ```
 fn main() {
-	let file_content = std::fs::read_to_string("filename.dot");
-	let res = dot_parser::ast::Graph::read_dot(&file_content);
+	let res = ast::Graph::from_file("/path/to/graph.dot");
 	match res {
 		Ok(graph) =>
 			println!("{:#?}", graph),
@@ -36,15 +35,56 @@ fn main() {
 ```
 
 Dealing with `dot_parser::ast::Graph`s is quite unconvenient, as the
-representation sticks closely to the Graphviz grammar. Instead,
+representation sticks closely to the Graphviz grammar. For instance, we have to
+consider subgraphs or lists of list of attributes, etc. Instead,
 `dot_parser::canonical::Graph`s are easier to work with. 
 
 ```
 fn main() {
-	let file_content = std::fs::read_to_string("filename.dot");
-	let res = dot_parser::ast::Graph::read_dot(&file_content).unwrap();
+	let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
     let canonical = canonical::Graph::from(res);
     println!("{:#?}", canonical);
+}
+```
+
+## Features
+
+### Outputting a dot graph
+
+With the `display` feature, canonical graphs can be displayed (following the Graphviz grammar), as long as the type of attributes implements `Display`.
+
+```
+fn main() {
+	let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
+    let canonical = canonical::Graph::from(res).filter_map::<String>(&|s| None);
+    println!("{}", canonical);
+}
+```
+
+### Petgraph compatibility
+
+Canonical graphs can be converted into [Petgraph's graphs](https://crates.io/crates/petgraph) with the `petgraph` feature.
+
+```
+fn main() {
+	let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
+    let canonical = canonical::Graph::from(res);
+    let petgraph: petgraph::graph::Graph<_, _> = canonical.into();
+    println!("{:#?}", canonical);
+}
+```
+
+## Compile time import
+
+Graphs can be imported at compile time using `dot_parser_macros`:
+
+```
+use dot_parser_macros::*;
+use dot_parser::ast::Graph;
+
+fn main() {
+    let graph = from_dot!("/tmp/graph.dot");
+    println!("{:#?}", graph);
 }
 ```
 
