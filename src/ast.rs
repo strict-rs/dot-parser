@@ -1218,8 +1218,8 @@ impl ToTokens for NodeID {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let id = &self.id;
         let port = match &self.port {
-            Some(port) => quote!{ std::Option::Some(#port) },
-            None => quote! { std::Option::None },
+            Some(port) => quote!{ std::option::Option::Some(#port) },
+            None => quote! { std::option::Option::None },
         };
         let tokens = quote!{
             dot_parser::ast::NodeID {
