@@ -1018,6 +1018,23 @@ pub struct NodeStmt<A> {
     pub attr: Option<AttrList<A>>,
 }
 
+impl ToTokens for NodeStmt<(String, String)> {
+    fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
+        let node = &self.node;
+        let attrs = match &self.attr {
+            Some(a) => quote! { std::option::Some(#a) },
+            None => quote! { std::option::None }
+        };
+        let tokens = quote! {
+            dot_parser::ast::NodeStmt {
+                node: #node,
+                attr: #attrs
+            }
+        };
+        ts.append_all(tokens);
+    }
+}
+
 impl<'a, A> TryFrom<Pair<'a, Rule>> for NodeStmt<A>
 where
     AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
