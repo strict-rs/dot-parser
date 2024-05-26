@@ -5,6 +5,7 @@ edition = "2021"
 description = "This crate contains companion proc macros for the dot_parser crate."
 license = "GPL-2.0-or-later"
 repository = "https://codeberg.org/bromind/dot-parser.git"
+readme = "README.md"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
