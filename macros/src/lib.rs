@@ -1,5 +1,5 @@
-//! This crate provides a single macro [from_dot!], which helps parsing graph files at compile
-//! time.
+//! This crate provides two macros [from_dot_file!] and [from_dot_string!], which help parsing
+//! graph files at compile time.
 use std::convert::TryFrom;
 extern crate proc_macro;
 use dot_parser::ast::Graph;
@@ -72,7 +72,6 @@ pub fn from_dot_file(input: proc_macro::TokenStream) -> proc_macro::TokenStream 
                     compile_error!("Expect a single path argument")
             }
         };
-        println!("{:?}", output);
         return proc_macro::TokenStream::from(output);
     }
     let token = tokens.into_iter().next().unwrap();
@@ -92,6 +91,8 @@ pub fn from_dot_file(input: proc_macro::TokenStream) -> proc_macro::TokenStream 
     proc_macro::TokenStream::from(output)
 }
 
+/// Similar to [from_dot_file!], but reads the DOT graph from a given literal instead of reading it
+/// from a file.
 #[proc_macro]
 pub fn from_dot_string(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = proc_macro2::TokenStream::from(input);
@@ -99,10 +100,9 @@ pub fn from_dot_string(input: proc_macro::TokenStream) -> proc_macro::TokenStrea
     if tokens.len() != 1 {
         let output: proc_macro2::TokenStream = {
             quote! {
-                    compile_error!("Expect a single path argument")
+                    compile_error!("Expect a single argument, which must be a literal containing a DOT graph description.")
             }
         };
-        println!("{:?}", output);
         return proc_macro::TokenStream::from(output);
     }
     let token = tokens.into_iter().next().unwrap();
