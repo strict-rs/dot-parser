@@ -157,7 +157,7 @@ impl ToTokens for Graph<(String, String)> {
         let is_digraph = self.is_digraph;
         let stmts = &self.stmts;
         let tokens = quote! {
-            dot_parser::ast::Graph::<(String, String)> {
+            dot_parser::ast::Graph::<(&'static str, &'static str)> {
                 strict: #strict,
                 is_digraph: #is_digraph,
                 name: #name,
