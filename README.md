@@ -20,7 +20,7 @@ In your Rust source file (to be adapted depending on your needs):
 use dot_parser::*;
 ```
 
-Then, a file can be parsed using the `read_dot` method of `dot_parser::ast::Graph`. Parsing a file can fail if there is an issue with opening and reading the file, or if the content of the file is not a valid Graphviz graph.
+Then, a file can be parsed using the `from_file` method of `dot_parser::ast::Graph`. Parsing a file can fail if there is an issue with opening and reading the file, or if the content of the file is not a valid Graphviz graph.
 
 ```
 fn main() {
