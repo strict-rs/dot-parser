@@ -2,9 +2,9 @@
 //! that graphs parsed naively may be difficult to work with, from a programming
 //! viewpoint: typically, `attr_list` in the grammar are defined as
 //! "[ID = ID, ...][ID = ID, ...]". Therefore, we may want to flatten such
-//! structures. This is done in the `canonical` module.
+//! structures. This is done in the [`canonical`][crate::canonical] module.
 //!
-//! The main structure of the module is `Graph`, which implements such a flatten
+//! The main structure of the module is [`Graph`], which implements such a flatten
 //! graph.
 
 use std::collections::HashMap;
