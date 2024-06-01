@@ -39,7 +39,7 @@ digraph = { "digraph" }
 
 id_eq = { ident ~ "=" ~ ident }
 
-subgraph = { "subgraph" ~ ident? ~ "{" ~ stmt_list ~ "}" }
+subgraph = { ("subgraph" ~ ident?)? ~ "{" ~ stmt_list ~ "}" }
 
 compass_pt = { n | ne | e | se | s | sw | w | nw | c | underscore }
 n = { "n" }
