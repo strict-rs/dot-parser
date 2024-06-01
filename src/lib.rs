@@ -55,8 +55,8 @@
 //!  [petgraphs'
 //!  graphs](https://docs.rs/petgraph/latest/petgraph/graph/struct.Graph.html).
 //!  Essentially, enabling this flag provides the following implementation: 
-//!  ```
-//! impl<A> From<Graph<A>> for PetGraph<Node<A>, AList<A>>
+//!  ```no_compile
+//! impl<A> From<Graph<A>> for PetGraph<Node<A>, AList<A>> { ... }
 //!  ```
 //!  - to_tokens: if enabled, [Graph][ast::Graph]s implement quote's
 //!  [ToTokens](https://docs.rs/quote/latest/quote/trait.ToTokens.html) trait,
