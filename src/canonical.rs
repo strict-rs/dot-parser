@@ -37,6 +37,8 @@ pub struct Graph<A> {
     pub nodes: NodeSet<A>,
     /// The edges of the graph.
     pub edges: EdgeSet<A>,
+    /// The ID equalities declared in the graph.
+    pub ideqs: Vec<IDEq>,
 }
 
 #[cfg(feature = "display")]
@@ -60,6 +62,10 @@ where
         writeln!(f, "{{")?;
         for stmt in &self.attr {
             writeln!(f, "{}", stmt)?;
+        }
+
+        for ideq in &self.ideqs {
+            writeln!(f, "{}", ideq)?;
         }
 
         write!(f, "{}", self.nodes)?;
@@ -97,6 +103,7 @@ impl<A> Graph<A> {
             attr: new_attr,
             nodes: new_nodes,
             edges: new_edges,
+            ideqs: self.ideqs,
         }
     }
 }
@@ -111,13 +118,14 @@ where
         let mut attrs: Vec<AstAttrStmt<_>> = Vec::new();
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
+        let mut ideqs = Vec::new();
 
         for stmt in graph.stmts {
             match stmt {
                 Stmt::NodeStmt(node) => nodes.push(node),
                 Stmt::EdgeStmt(edge) => edges.push(edge),
                 Stmt::AttrStmt(attr) => attrs.push(attr),
-                _ => unimplemented!(),
+                Stmt::IDEq(lhs, rhs) => ideqs.push(IDEq {lhs, rhs}),
             }
         }
 
@@ -138,6 +146,7 @@ where
             attr,
             nodes,
             edges,
+            ideqs,
         }
     }
 }
@@ -477,5 +486,21 @@ where
             AttrStmt::Edge(attr) => write!(f, "edge {}", attr),
             AttrStmt::Node(attr) => write!(f, "node {}", attr),
         }
+    }
+}
+
+#[derive(Clone, Debug)]
+/// An identifier equality, i.e. a statement that has the form `ID '=' ID`.
+pub struct IDEq {
+    /// The left hand side ID,
+    pub lhs: String,
+    /// The right hand side ID,
+    pub rhs: String,
+}
+
+#[cfg(feature = "display")]
+impl Display for IDEq { 
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "{} = {}", self.lhs, self.rhs)
     }
 }
