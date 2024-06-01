@@ -482,9 +482,9 @@ where
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         match self {
-            AttrStmt::Graph(attr) => write!(f, "graph {}", attr),
-            AttrStmt::Edge(attr) => write!(f, "edge {}", attr),
-            AttrStmt::Node(attr) => write!(f, "node {}", attr),
+            AttrStmt::Graph(attr) => write!(f, "graph [{}]", attr),
+            AttrStmt::Edge(attr) => write!(f, "edge [{}]", attr),
+            AttrStmt::Node(attr) => write!(f, "node [{}]", attr),
         }
     }
 }
