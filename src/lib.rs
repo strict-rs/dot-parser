@@ -15,4 +15,4 @@
 
 pub mod ast;
 pub mod canonical;
-pub mod subgraph_free;
+mod subgraph_free;
