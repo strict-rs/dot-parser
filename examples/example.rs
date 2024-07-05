@@ -2,8 +2,8 @@ use dot_parser::*;
 
 fn main() {
     let raw = ast::Graph::try_from(
-        "digraph {
-A -> B
+        "digraph { // A simple graph with two nodes and a single edge
+A -> /* The edge from A to B */ B
 }",
     );
     match raw {

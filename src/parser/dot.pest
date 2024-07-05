@@ -54,3 +54,10 @@ c = { "c" }
 underscore = { "_" }
 
 WHITESPACE = _{ " " | "\t" | NEWLINE }
+
+inline_comment = _{ "//" ~ (!NEWLINE ~ ANY)* }
+block_comment = _{ "/*" ~ (!"*/" ~ ANY)* ~ "*/" }
+preprocessor_begin = @{ (SOI | NEWLINE) ~ "#" }
+preprocessor_output = _{ preprocessor_begin ~ (!NEWLINE ~ ANY)* }
+COMMENT = _{ inline_comment | block_comment}
+
