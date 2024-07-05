@@ -14,8 +14,10 @@ use std::ops::AddAssign;
 use std::fmt::{Display, Formatter};
 
 use crate::subgraph_free::{
-    AList, AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
+    AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
 };
+
+pub use crate::subgraph_free::AList;
 
 /// A `Graph` is a structure that can be created from a regular
 /// `Graph`, but that is more friendly to work with. For instance, in a `Graph`,
