@@ -154,7 +154,7 @@ where
 }
 
 #[cfg(feature = "petgraph")]
-pub use petgraph::graph::Graph as PetGraph;
+use petgraph::graph::Graph as PetGraph;
 #[cfg(feature = "petgraph")]
 impl<A> From<Graph<A>> for PetGraph<Node<A>, AList<A>> {
     fn from(val: Graph<A>) -> Self {
