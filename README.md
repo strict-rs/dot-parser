@@ -41,7 +41,7 @@ consider subgraphs or lists of list of attributes, etc. Instead,
 
 ```
 fn main() {
-	let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
+    let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
     let canonical = canonical::Graph::from(res);
     println!("{:#?}", canonical);
 }
@@ -56,7 +56,7 @@ With the `display` feature, canonical graphs can be displayed (following the Gra
 ```
 fn main() {
 	let res = ast::Graph::from_file("/path/to/graph.dot").unwrap();
-    let canonical = canonical::Graph::from(res).filter_map::<String>(&|s| None);
+    let canonical = canonical::Graph::from(res).filter_map::<_, String>(&|_| None);
     println!("{}", canonical);
 }
 ```
@@ -76,14 +76,14 @@ fn main() {
 
 ## Compile time import
 
-Graphs can be imported at compile time using `dot_parser_macros`:
+Graphs can be imported at compile time using the `dot_parser_macros` crate. The macro `from_dot_file!` allows to statically import a graph from a file, while `from_dot_string!` allows you to directly write the graph in the Rust source.
 
 ```
 use dot_parser_macros::*;
 use dot_parser::ast::Graph;
 
 fn main() {
-    let graph = from_dot!("/tmp/graph.dot");
+    let graph = from_dot_file!("/tmp/graph.dot");
     println!("{:#?}", graph);
 }
 ```
