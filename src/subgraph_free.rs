@@ -3,7 +3,6 @@
 //! the statement `a -> { b c }` is transformed into two statements: `a -> b` and `a -> c`.
 //! Edge attributes are copied: therefore, a graph can be flattened only if the attribute type
 //! `A` implements `Copy`.
-pub use crate::ast::AList;
 pub use crate::ast::AttrList;
 pub use crate::ast::AttrStmt;
 pub use crate::ast::NodeID;
