@@ -88,6 +88,11 @@ fn main() {
 }
 ```
 
+## Limitations
+
+- Officially, any XML string can be used as an ID, and any HTML string as a label. This is not correctly implemented now.
+- Officially, lines begining with a '#' are considered to be preprocessor output and are ignored. This is not implemented now.
+
 ## Acknowledgement
 
 This crate was written by 
