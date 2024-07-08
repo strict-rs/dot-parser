@@ -1,6 +1,6 @@
 [package]
 name = "dot-parser-macros"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "This crate contains companion proc macros for the dot_parser crate."
 license = "GPL-2.0-or-later"
@@ -13,11 +13,11 @@ readme = "README.md"
 proc-macro = true
 
 [dependencies]
-proc-macro2 = "*"
-quote = "*"
-dot-parser = {path = "..", version = "1.0.0-alpha", features = ["to_tokens"] }
-litrs = "*"
+proc-macro2 = "1.0.84"
+quote = "1.0.36"
+dot-parser = {path = "..", version = "0.3.0", features = ["to_tokens"] }
+litrs = "0.4.1"
 
 [dev-dependencies]
-petgraph = "*"
-dot-parser = {path = "..", version = "1.0.0-alpha", features = ["to_tokens", "petgraph"] }
+petgraph = "0.6.5"
+dot-parser = {path = "..", version = "0.3.0", features = ["to_tokens", "petgraph"] }
