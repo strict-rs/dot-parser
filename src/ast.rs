@@ -302,20 +302,10 @@ where
 {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let inner = p.into_inner();
         let mut stmts = Vec::new();
-        let mut inner = p.into_inner();
-        match inner.next() {
-            None => {}
-            Some(stmt) => {
-                let tail = inner.next().ok_or(ParseError::missing_pair(
-                    stmt.clone(),
-                    vec![Rule::stmt_list],
-                ))?;
-                let mut tail = StmtList::try_from(tail)?;
-                let stmt = Stmt::try_from(stmt)?;
-                stmts.push(stmt);
-                stmts.append(&mut tail.stmts);
-            }
+        for stmt in inner {
+            stmts.push(Stmt::try_from(stmt)?);
         }
         Ok(StmtList { stmts })
     }

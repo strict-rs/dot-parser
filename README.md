@@ -93,6 +93,10 @@ fn main() {
 - Officially, any XML string can be used as an ID, and any HTML string as a label. This is not correctly implemented now.
 - Officially, lines begining with a '#' are considered to be preprocessor output and are ignored. This is not implemented now.
 
+## Differences from DOT Formal Grammar
+
+- The rule for `stmt_list` is `stmt_list = ( stmt ~ ";"? )*` instead of `stmt_list : [ stmt [ ';' ] stmt_list ]` due to performances issues (c.f [here](https://codeberg.org/bromind/dot-parser/issues/3)).
+
 ## Acknowledgement
 
 This crate was written by 

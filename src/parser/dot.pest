@@ -11,7 +11,7 @@ ident = @{ ident1 | numeral | quote | html }
 
 dotgraph = { strict? ~ (graph | digraph) ~ ident? ~ "{" ~ stmt_list ~ "}" }
 
-stmt_list = { ( stmt ~ ";"? ~ stmt_list )? }
+stmt_list = { ( stmt ~ ";"? )* }
 stmt = { edge_stmt | attr_stmt | id_eq | node_stmt | subgraph }
 
 attr_stmt = { (graph | node | edge) ~ attr_list }
