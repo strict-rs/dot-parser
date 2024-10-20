@@ -29,8 +29,13 @@ mod parser {
 use self::parser::DotParser;
 use self::parser::Rule;
 
+/// Type for errors that occur when parsing.
+pub type PestError = pest::error::Error<Rule>;
+/// Type for I/O related errors. Those may occur when reading a file for parsing.
+pub type IOError = std::io::Error;
+
 /// This enum type contains errors that can occur when using a DotParser. In principle, those
-/// errors should never occur, as all parsing error should be caught by DotParser::parse.
+/// errors should never occur, as all parsing errors should be caught by DotParser::parse.
 /// Therefore, if such error occurs, it is a bug, probably a missing feature.
 #[derive(Debug)]
 pub enum ParseError<'a> {
@@ -99,9 +104,9 @@ impl Error for ParseError<'_> {}
 #[derive(Debug)]
 pub enum GraphFromFileError {
     /// The error occured when manipulating the file (e.g. the file does not exist).
-    FileError(std::io::Error),
+    FileError(IOError),
     /// The error occured when parsing the file (e.g. the pest parser returned an error).
-    PestParseError(pest::error::Error<Rule>)
+    PestParseError(PestError)
 }
 
 impl Display for GraphFromFileError {
@@ -115,14 +120,14 @@ impl Display for GraphFromFileError {
 
 impl Error for GraphFromFileError {}
 
-impl From<std::io::Error> for GraphFromFileError {
-    fn from(e: std::io::Error) -> Self {
+impl From<IOError> for GraphFromFileError {
+    fn from(e: IOError) -> Self {
         Self::FileError(e)
     }
 }
 
-impl From<pest::error::Error<Rule>> for GraphFromFileError {
-    fn from(e: pest::error::Error<Rule>) -> Self {
+impl From<PestError> for GraphFromFileError {
+    fn from(e: PestError) -> Self {
         Self::PestParseError(e)
     }
 }
@@ -236,8 +241,8 @@ impl Graph<(String, String)> {
 }
 
 impl<'a> TryFrom<&'a str> for Graph<(&'a str, &'a str)> {
-    type Error = pest::error::Error<Rule>;
-    fn try_from(s: &'a str) -> Result<Self, pest::error::Error<Rule>> {
+    type Error = PestError;
+    fn try_from(s: &'a str) -> Result<Self, PestError> {
         DotParser::parse(Rule::dotgraph, s).map(|mut p| match p.next() {
             None => {
                 panic!("The toplevel `Pairs` is empty.")
