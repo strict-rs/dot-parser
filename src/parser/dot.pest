@@ -2,7 +2,8 @@
 not_quote = { !("\"") ~ ANY }
 not_lt_gt = { !("<" | ">") ~ ANY }
 
-ident1 = _{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
+keyword = _{"node" | "edge" | "graph" | "digraph" | "subgraph" | "strict" }
+ident1 = _{ !keyword ~ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
 numeral = _{ "-"? ~ ( ("." ~ ASCII_DIGIT+) | ( ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT*)? ) ) }
 quote = _{ "\"" ~ ( ("\\\"") | not_quote)* ~ "\"" }
 html = _{ "<" ~ not_lt_gt+ ~ ">" }
