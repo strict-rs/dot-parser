@@ -278,12 +278,6 @@ impl<A> Graph<A> {
         let clone = self.stmts;
         clone.get_node_ids()
     }
-
-    /// Returns all [EdgeStmt]s that appear in the graph.
-    /// Notice that it does not recurse into nested subgraphs.
-    fn get_edges_stmts(self) -> Vec<EdgeStmt<A>> {
-        self.stmts.get_edges_stmts()
-    }
 }
 
 /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
@@ -336,17 +330,6 @@ impl<'a, A> StmtList<A> {
             hs = hs.union(&stmt.get_node_ids()).cloned().collect();
         }
         hs
-    }
-
-    /// Returns a clone of all the EdgeStmt contained in the list.
-    fn get_edges_stmts(self) -> Vec<EdgeStmt<A>> {
-        let mut v = Vec::new();
-        for stmt in self {
-            if let Some(edge) = stmt.get_edge() {
-                v.push(edge)
-            }
-        }
-        v
     }
 }
 
