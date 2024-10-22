@@ -1211,7 +1211,7 @@ impl<A> NodeStmt<A> {
         &self.node.id
     }
 
-    fn get_node_id(&self) -> &NodeID {
+    pub (in crate) fn get_node_id(&self) -> &NodeID {
         &self.node
     }
 }

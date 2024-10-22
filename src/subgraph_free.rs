@@ -1,8 +1,8 @@
 //! This module represents a flat graph, i.e. a graph without subgraph.
 //! To flatten the graph, existing subgraphs are transformed into their individual nodes: e.g.
 //! the statement `a -> { b c }` is transformed into two statements: `a -> b` and `a -> c`.
-//! Edge attributes are copied: therefore, a graph can be flattened only if the attribute type
-//! `A` implements `Copy`.
+//! Edge attributes are cloned: therefore, a graph can be flattened only if the attribute type
+//! `A` implements `Clone`.
 pub use crate::ast::AttrList;
 pub use crate::ast::AttrStmt;
 pub use crate::ast::NodeID;
@@ -42,6 +42,17 @@ impl<A> Graph<A> {
             stmts: new_stmts,
         }
     }
+
+    /// Returns all `NodeID`s that appear in the graph.
+    pub fn get_node_ids(&self) -> HashSet<NodeID> {
+        self.stmts.get_node_ids()
+    }
+
+    /// Returns all [EdgeStmt]s that appear in the graph.
+    /// Notice that it does not recurse into nested subgraphs.
+    pub fn get_edges_stmts(self) -> Vec<EdgeStmt<A>> {
+        self.stmts.get_edges_stmts()
+    }
 }
 
 impl<A> From<crate::ast::Graph<A>> for Graph<A>
@@ -72,6 +83,25 @@ impl<'a, A> StmtList<A> {
             .into_iter()
             .map(|stmt| stmt.filter_map_attr(f))
             .collect()
+    }
+
+    fn get_node_ids(&self) -> HashSet<NodeID> {
+        let mut hs = HashSet::new();
+        for stmt in self {
+            hs = hs.union(&stmt.get_node_ids()).cloned().collect();
+        }
+        hs
+    }
+
+    /// Returns a clone of all the EdgeStmt contained in the list.
+    fn get_edges_stmts(self) -> Vec<EdgeStmt<A>> {
+        let mut v = Vec::new();
+        for stmt in self {
+            if let Some(edge) = stmt.get_edge() {
+                v.push(edge)
+            }
+        }
+        v
     }
 }
 
@@ -254,6 +284,15 @@ impl<'a, A> Stmt<A> {
             None
         }
     }
+
+    /// Returns all `NodeID`s that appear in this statement.
+    fn get_node_ids(&self) -> HashSet<NodeID> {
+        match self {
+            Stmt::EdgeStmt(e) => e.get_node_ids(),
+            Stmt::NodeStmt(n) => HashSet::from_iter([n.get_node_id().clone()]),
+            _ => HashSet::new(),
+        }
+    }
 }
 
 /// The description of an edge. This corresponds to the `edge_stmt` non-terminal
@@ -276,6 +315,12 @@ impl<A> EdgeStmt<A> {
             attr: self.attr.map(|a| a.filter_map_attr(f)),
         }
     }
+
+    fn get_node_ids(&self) -> HashSet<NodeID> {
+        let mut nexts = self.next.get_node_ids();
+        nexts.insert(self.from.clone());
+        nexts
+    }
 }
 
 impl<A> From<crate::ast::EdgeStmt<A>> for Vec<EdgeStmt<A>>
@@ -284,7 +329,7 @@ where
 {
     fn from(edge: crate::ast::EdgeStmt<A>) -> Vec<EdgeStmt<A>> {
         let edges = edge.flatten();
-        let mut v = Vec::new();
+        let mut v: Vec<EdgeStmt<A>> = Vec::new();
 
         for edge in edges {
             // `edge` has just one destination (`edge.next.next` is `None`), as it comes from a
@@ -293,14 +338,20 @@ where
             let to = edge.next.to;
             let attr = edge.attr;
 
-            let from_ids = match from {
-                Either::Left(node_from) => HashSet::from_iter([node_from]),
-                Either::Right(subgraph) => subgraph.into_graph(false, false).get_node_ids(),
+            let (from_ids, mut extra_edges_from) = match from {
+                Either::Left(node_from) => (HashSet::from_iter([node_from]), Vec::new()),
+                Either::Right(subgraph) => {
+                    let g: Graph<A> = subgraph.into_graph(false, false).into();
+                    (g.get_node_ids(), g.get_edges_stmts())
+                }
             };
 
-            let to_ids = match to {
-                Either::Left(node_from) => HashSet::from_iter([node_from]),
-                Either::Right(subgraph) => subgraph.into_graph(false, false).get_node_ids(),
+            let (to_ids, mut extra_edges_to) = match to {
+                Either::Left(node_from) => (HashSet::from_iter([node_from]), Vec::new()),
+                Either::Right(subgraph) => {
+                    let g: Graph<A> = subgraph.into_graph(false, false).into();
+                    (g.get_node_ids(), g.get_edges_stmts())
+                }
             };
 
             for from in from_ids {
@@ -315,6 +366,8 @@ where
                     });
                 }
             }
+            v.append(&mut extra_edges_from);
+            v.append(&mut extra_edges_to);
         }
         v
     }
@@ -331,4 +384,16 @@ pub struct EdgeRHS {
     pub to: NodeID,
     /// A possible chained RHS.
     pub next: Option<Box<EdgeRHS>>,
+}
+
+impl EdgeRHS {
+    fn get_node_ids(&self) -> HashSet<NodeID> {
+        let mut nexts: HashSet<NodeID> = self
+            .next
+            .as_ref()
+            .map(|n| n.get_node_ids())
+            .unwrap_or_default();
+        nexts.insert(self.to.clone());
+        nexts
+    }
 }
