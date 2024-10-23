@@ -15,9 +15,9 @@ proc-macro = true
 [dependencies]
 proc-macro2 = "1.0.88"
 quote = "1.0.37"
-dot-parser = {path = "..", version = "0.3.1", features = ["to_tokens"] }
+dot-parser = {version = "0.3.3", features = ["to_tokens"] }
 litrs = "0.4.1"
 
 [dev-dependencies]
 petgraph = "0.6.5"
-dot-parser = {path = "..", version = "0.3.1", features = ["to_tokens", "petgraph"] }
+dot-parser = {version = "0.3.3", features = ["to_tokens", "petgraph"] }
