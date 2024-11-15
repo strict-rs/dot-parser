@@ -14,7 +14,7 @@ use std::ops::AddAssign;
 use std::fmt::{Display, Formatter};
 
 use crate::subgraph_free::{
-    AttrStmt as AstAttrStmt, EdgeStmt, Graph as AstGraph, NodeID, NodeStmt, Port, Stmt,
+    AttrStmt as AstAttrStmt, EdgeStmt, Graph as SFGraph, NodeID, NodeStmt, Port, Stmt,
 };
 
 pub use crate::ast::AList;
@@ -112,7 +112,7 @@ impl<A> Graph<A> {
 
 impl<A, G> From<G> for Graph<A>
 where
-    G: Into<AstGraph<A>>,
+    G: Into<SFGraph<A>>,
     A: Clone,
 {
     fn from(graph: G) -> Self {
