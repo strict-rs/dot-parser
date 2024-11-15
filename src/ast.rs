@@ -280,6 +280,66 @@ impl<A> Graph<A> {
     }
 }
 
+/// This is a thin wrapper over vectors of `[Graph]` in order to read files with multiple dotgraph descriptions.
+pub struct Graphs<A> {
+    pub graphs: Vec::<Graph<A>>
+}
+
+impl <'a, A> TryFrom<Pair<'a, Rule>> for Graphs<A>
+where
+    AList<A>: TryFrom<Pair<'a, Rule>, Error = ParseError<'a>>
+{
+    type Error = ParseError<'a>;
+    fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let mut inner = p.clone().into_inner().into_iter();
+        let first_graph_pair = inner.next().ok_or(ParseError::missing_pair(
+            p.clone(),
+            vec![Rule::dotfile],
+        ))?;
+        let mut graphs = vec!(Graph::try_from(first_graph_pair)?);
+        for p in inner {
+            graphs.push(Graph::try_from(p)?);
+        }
+        Ok(Graphs { graphs })
+    }
+}
+
+impl<'a> TryFrom<&'a str> for Graphs<(&'a str, &'a str)> {
+    type Error = PestError;
+    fn try_from(s: &'a str) -> Result<Self, PestError> {
+        DotParser::parse(Rule::dotfile, s).map(|mut p| match p.next() {
+            None => {
+                panic!("The toplevel `Pairs` is empty.")
+            }
+            Some(pair) => match Graphs::try_from(pair) {
+                Ok(g) => g,
+                Err(e) => panic!("{}", e),
+            },
+        })
+    }
+}
+
+impl Graphs<(String, String)> {
+// Those errors are rarely return, so we can afford the size.
+#[allow(clippy::result_large_err)]
+    /// Parses multiple graphs from a file, which path is given. Notice that when doing so, attributes are
+    /// of type `(String, String)`, not the default `(&'a str, &'a str)`, since we are reading and taking
+    /// ownership of the content of the file.
+    pub fn from_file<P>(p: P) -> Result<Self, GraphFromFileError>
+    where
+        P: AsRef<Path>,
+    {
+        let s = std::fs::read_to_string(p)?;
+        let mut pairs = DotParser::parse(Rule::dotfile, &s)?;
+        println!("{:#?}", pairs);
+        let pair = pairs.next().expect("The toplevel `Pairs` is empty.");
+        match Graphs::try_from(pair) {
+            Ok(g) => Ok(g),
+            Err(e) => panic!("{}", e),
+        }
+    }
+}
+
 /// A list of statements. This corresponds to the `stmt_list` non-terminal of the
 /// grammar.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]

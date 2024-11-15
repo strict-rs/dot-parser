@@ -10,6 +10,8 @@ html = _{ "<" ~ not_lt_gt+ ~ ">" }
 
 ident = @{ ident1 | numeral | quote | html }
 
+dotfile = { dotgraph+ }
+
 dotgraph = { strict? ~ (graph | digraph) ~ ident? ~ "{" ~ stmt_list ~ "}" }
 
 stmt_list = { ( stmt ~ ";"? )* }
