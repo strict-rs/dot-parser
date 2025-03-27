@@ -253,15 +253,13 @@ impl Graph<(String, String)> {
 impl<'a> TryFrom<&'a str> for Graph<(&'a str, &'a str)> {
     type Error = PestError;
     fn try_from(s: &'a str) -> Result<Self, PestError> {
-        DotParser::parse(Rule::dotgraph, s).map(|mut p| match p.next() {
+        let mut pairs = DotParser::parse(Rule::dotgraph, s)?;
+        match pairs.next() {
             None => {
                 panic!("The toplevel `Pairs` is empty.")
             }
-            Some(pair) => match Graph::try_from(pair) {
-                Ok(g) => g,
-                Err(e) => panic!("{}", e),
-            },
-        })
+            Some(pair) => Ok(Graph::try_from(pair).unwrap()),
+        }
     }
 }
 
