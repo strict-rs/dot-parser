@@ -165,7 +165,7 @@ pub struct Graph<A> {
 impl ToTokens for Graph<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let name = match &self.name {
-            Some(name) => quote! { std::option::Option::Some( #name.to_string() ) },
+            Some(name) => quote! { std::option::Option::Some( std::string::ToString::to_string(#name) ) },
             None => quote! { std::option::Option::None },
         };
         let strict = self.strict;
@@ -468,7 +468,7 @@ impl ToTokens for Stmt<(String, String)> {
             },
             Self::IDEq(s1, s2) => {
                 quote!{
-                    dot_parser::ast::Stmt::IDEq( #s1.to_string(), #s2.to_string() )
+                    dot_parser::ast::Stmt::IDEq( std::string::ToString::to_string(#s1), std::string::ToString::to_string(#s2) )
                 }
             },
             Self::Subgraph(sub) => {
@@ -1288,7 +1288,7 @@ impl ToTokens for NodeID {
         };
         let tokens = quote!{
             dot_parser::ast::NodeID {
-                id: #id.to_string(),
+                id: std::string::ToString::to_string(#id),
                 port: #port,
             }
         };
@@ -1327,10 +1327,10 @@ impl ToTokens for Port {
             Port::ID(s, cpss) => {
                 match cpss {
                     Some(cpss) => {
-                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::option::Option::Some(#cpss)) }
+                        quote!{ dot_parser::ast::Port::ID(std::string::ToString::to_string(#s), std::option::Option::Some(#cpss)) }
                     },
                     None => {
-                        quote!{ dot_parser::ast::Port::ID(#s.to_string(), std::option::Option::None) }
+                        quote!{ dot_parser::ast::Port::ID(std::string::ToString::to_string(#s), std::option::Option::None) }
                     }
                 }
             },
