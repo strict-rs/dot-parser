@@ -363,7 +363,7 @@ impl ToTokens for StmtList<(String, String)> {
         let stmts = &self.stmts;
         let tokens = quote! {
             dot_parser::ast::StmtList {
-                stmts: vec![ #( #stmts ),* ],
+                stmts: std::vec![ #( #stmts ),* ],
             }
         };
         ts.append_all(tokens);
@@ -493,7 +493,7 @@ where
             .next()
             .ok_or(ParseError::missing_pair(
                 p.clone(),
-                vec![
+                std::vec![
                     Rule::node_stmt,
                     Rule::edge_stmt,
                     Rule::attr_stmt,
@@ -735,7 +735,7 @@ impl ToTokens for AttrList<(String, String)> {
         let elems = &self.elems;
         let tokens = quote! {
             dot_parser::ast::AttrList {
-                elems: vec![ #( #elems ),* ]
+                elems: std::vec![ #( #elems ),* ]
             }
         };
         ts.append_all(tokens);
@@ -836,7 +836,7 @@ impl ToTokens for AList<(String, String)> {
         let elems = elems.iter().map(|(s1, s2)| quote!{ (#s1, #s2) });
         let tokens = quote! {
             dot_parser::ast::AList {
-                elems: vec![ #( #elems ),* ]
+                elems: std::vec![ #( #elems ),* ]
             }
         };
         ts.append_all(tokens);
