@@ -37,7 +37,7 @@ pub type IOError = std::io::Error;
 /// This enum type contains errors that can occur when using a DotParser. In principle, those
 /// errors should never occur, as all parsing errors should be caught by DotParser::parse.
 /// Therefore, if such error occurs, it is a bug, probably a missing feature.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum ParseError<'a> {
     /// This variant represents the case where we expect one of several rules, but we actually find
     /// another.
@@ -102,33 +102,43 @@ impl Error for ParseError<'_> {}
 
 /// An error that can occur when reading from a file.
 #[derive(Debug)]
-pub enum GraphFromFileError {
+pub enum GraphFromFileError<'a> {
     /// The error occured when manipulating the file (e.g. the file does not exist).
     FileError(IOError),
     /// The error occured when parsing the file (e.g. the pest parser returned an error).
-    PestParseError(PestError)
+    PestParseError(PestError),
+    /// The error occured when traversing the `Rule`s tree returned by the pest parser.
+    /// Such error occuring is likely a bug or a missing feature of the library.
+    ParseError(ParseError<'a>),
 }
 
-impl Display for GraphFromFileError {
+impl Display for GraphFromFileError<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         match self {
             Self::FileError(e) => write!(f, "{}", e),
             Self::PestParseError(e) => write!(f, "{}", e),
+            Self::ParseError(e) => write!(f, "{}", e),
         }
     }
 }
 
-impl Error for GraphFromFileError {}
+impl Error for GraphFromFileError<'_> {}
 
-impl From<IOError> for GraphFromFileError {
+impl From<IOError> for GraphFromFileError<'_> {
     fn from(e: IOError) -> Self {
         Self::FileError(e)
     }
 }
 
-impl From<PestError> for GraphFromFileError {
+impl From<PestError> for GraphFromFileError<'_> {
     fn from(e: PestError) -> Self {
         Self::PestParseError(e)
+    }
+}
+
+impl<'a> From<ParseError<'a>> for GraphFromFileError<'a> {
+    fn from(e: ParseError<'a>) -> Self {
+        Self::ParseError(e)
     }
 }
 
@@ -226,7 +236,7 @@ impl Graph<(String, String)> {
     /// Parses a graph from a file, which path is given. Notice that when doing so, attributes are
     /// of type `(String, String)`, not the default `(&'a str, &'a str)`, since we are reading and taking
     /// ownership of the content of the file.
-    pub fn from_file<P>(p: P) -> Result<Self, GraphFromFileError>
+    pub fn from_file<'a, P>(p: P) -> Result<Self, GraphFromFileError<'a>>
     where
         P: AsRef<Path>,
     {
@@ -325,7 +335,7 @@ impl Graphs<(String, String)> {
     /// Parses multiple graphs from a file, which path is given. Notice that when doing so, attributes are
     /// of type `(String, String)`, not the default `(&'a str, &'a str)`, since we are reading and taking
     /// ownership of the content of the file.
-    pub fn from_file<P>(p: P) -> Result<Self, GraphFromFileError>
+    pub fn from_file<'a, P>(p: P) -> Result<Self, GraphFromFileError<'a>>
     where
         P: AsRef<Path>,
     {
