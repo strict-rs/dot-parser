@@ -1,7 +1,7 @@
 workspace = { members = ["macros"] }
 [package]
 name = "dot-parser"
-version = "0.4.1"
+version = "0.4.2"
 authors = ["Martin Vassor<martin@vassor.org>"]
 edition = "2021"
 description = "This library provides a parser for the DOT/Graphviz graph description language, as well as useful functions to transform those graphs."
