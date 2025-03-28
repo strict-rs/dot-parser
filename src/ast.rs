@@ -340,7 +340,6 @@ impl Graphs<(String, String)> {
     {
         let s = std::fs::read_to_string(p)?;
         let mut pairs = DotParser::parse(Rule::dotfile, &s)?;
-        println!("{:#?}", pairs);
         let pair = pairs.next().expect("The toplevel `Pairs` is empty.");
         match Graphs::try_from(pair) {
             Ok(g) => Ok(g),
