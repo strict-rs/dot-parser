@@ -61,7 +61,7 @@ fn main() {
 }
 ```
 
-### Petgraph compatibility
+### Petgraph compatibility (up to 0.4.2)
 
 Canonical graphs can be converted into [Petgraph's graphs](https://crates.io/crates/petgraph) with the `petgraph` feature.
 
@@ -73,6 +73,8 @@ fn main() {
     println!("{:#?}", canonical);
 }
 ```
+
+From version 0.5, this is no longer implemented. The implementation was not super flexible (it was implemented for a single version of petgraph). Instead, reading petgraph from dotfile will be implemented in petgraph directly.
 
 ## Compile time import
 
