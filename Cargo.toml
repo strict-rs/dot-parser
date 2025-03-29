@@ -15,12 +15,10 @@ repository = "https://codeberg.org/bromind/dot-parser.git"
 pest = "2.7.14"
 pest_derive = "2.7.14"
 either = "1.13.0"
-petgraph = { version = "0.6.5", optional = true }
 quote = {version = "1.0.37", optional = true }
 proc-macro2 = {version = "1.0.88", optional = true }
 
 [features]
 default = []
 display = []
-petgraph = ["dep:petgraph"]
 to_tokens = ["dep:quote", "dep:proc-macro2"]

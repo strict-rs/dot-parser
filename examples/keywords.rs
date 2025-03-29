@@ -11,9 +11,7 @@ node_1 -> node_2
     match raw {
         Ok(graph) => {
             //println!("{:#?}", graph);
-            //println!("{:#?}", canonical::Graph::from(graph));
-            let petgraph: petgraph::graph::Graph<_, _> = canonical::Graph::from(graph).into();
-            println!("{:#?}", petgraph);
+            println!("{:#?}", canonical::Graph::from(graph));
         }
         Err(e) => {
             println!("{}", e);
