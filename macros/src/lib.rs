@@ -96,12 +96,11 @@ pub fn from_dot_file(input: proc_macro::TokenStream) -> proc_macro::TokenStream 
 ///
 /// ```
 /// use dot_parser_macros::from_dot_string;
-/// use petgraph::graph::Graph as PetGraph;
 /// use dot_parser::canonical::Graph as CanonicalGraph;
 ///
-/// let petgraph: PetGraph<_, _> =
-///     CanonicalGraph::from(from_dot_string!("digraph { A -> B}")).into();
-/// println!("{:#?}", petgraph);
+/// let graph =
+///     CanonicalGraph::from(from_dot_string!("digraph { A -> B}"));
+/// println!("{:#?}", graph);
 /// ```
 #[proc_macro]
 pub fn from_dot_string(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
