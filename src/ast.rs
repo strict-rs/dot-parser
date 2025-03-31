@@ -1394,8 +1394,8 @@ pub struct Subgraph<A> {
 impl ToTokens for Subgraph<(String, String)> {
     fn to_tokens(&self, ts: &mut proc_macro2::TokenStream) {
         let id = match &self.id {
-            Some(s) => quote!{ std::option::Some(#s) },
-            None => quote! { std::option::None },
+            Some(s) => quote!{ std::option::Option::Some(#s) },
+            None => quote! { std::option::Option::None },
         };
         let stmts = &self.stmts;
         let tokens = quote! {
