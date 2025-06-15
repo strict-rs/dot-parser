@@ -22,3 +22,7 @@ proc-macro2 = {version = "1.0.88", optional = true }
 default = []
 display = []
 to_tokens = ["dep:quote", "dep:proc-macro2"]
+
+[[example]]
+name = "extract_labels"
+required-features = ["display"]
