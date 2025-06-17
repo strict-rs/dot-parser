@@ -250,7 +250,7 @@ impl Graph<(String, String)> {
     }
 }
 
-impl<'a> TryFrom<&'a str> for Graph<(&'a str, &'a str)> {
+impl<'a> TryFrom<&'a str> for Graph<(ID<'a>, ID<'a>)> {
     type Error = PestError;
     fn try_from(s: &'a str) -> Result<Self, PestError> {
         let mut pairs = DotParser::parse(Rule::dotgraph, s)?;
@@ -313,7 +313,7 @@ where
     }
 }
 
-impl<'a> TryFrom<&'a str> for Graphs<(&'a str, &'a str)> {
+impl<'a> TryFrom<&'a str> for Graphs<(ID<'a>, ID<'a>)> {
     type Error = PestError;
     fn try_from(s: &'a str) -> Result<Self, PestError> {
         DotParser::parse(Rule::dotfile, s).map(|mut p| match p.next() {
@@ -855,19 +855,19 @@ where
     }
 }
 
-impl<'a> TryFrom<Pair<'a, Rule>> for AList<(&'a str, &'a str)> {
+impl<'a> TryFrom<Pair<'a, Rule>> for AList<(ID<'a>, ID<'a>)> {
     type Error = ParseError<'a>;
     fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
         let mut v = Vec::new();
         let mut inners = p.clone().into_inner();
-        let id1 = inners
+        let p_id1 = inners
             .next()
-            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
-            .as_str();
-        let id2 = inners
+            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?;
+        let id1 = ID::try_from(p_id1)?;
+        let p_id2 = inners
             .next()
-            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?
-            .as_str();
+            .ok_or(ParseError::missing_pair(p.clone(), vec![Rule::ident]))?;
+        let id2 = ID::try_from(p_id2)?;
         let mut tail = inners
             .next()
             .map(|p| AList::try_from(p).map(|alist| alist.elems).unwrap_or_default())
@@ -1573,4 +1573,71 @@ impl ToTokens for CompassPt {
           };
           tokens.append_all(new_tokens);
       }
+}
+
+/// An identifier, i.e. "ID" in the grammar. Essentially a string.
+///
+/// Identifiers are informally presented in the specification. They can be:
+///  - Any string of alphabetic, digit, or underscore, not begining with a digit
+///  - A numeral
+///  - A double-quoted string
+///  - An HTML string
+///
+/// This structure is simply a wrapper over &str. Depending on how the string is specified, parsing
+/// changes a bit. For instance, when a double-quoted string is used, leading and trailing quote
+/// marks are dropped.
+/// HTML strings are not properly supported.
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone)]
+pub struct ID<'a>(&'a str);
+
+impl<'a> TryFrom<Pair<'a, Rule>> for ID<'a> {
+    type Error = ParseError<'a>;
+    fn try_from(p: Pair<'a, Rule>) -> Result<Self, ParseError<'a>> {
+        let inner = p
+            .clone()
+            .into_inner()
+            .next()
+            .ok_or(ParseError::missing_pair(
+                p.clone(),
+                vec![Rule::ident1, Rule::numeral, Rule::quote, Rule::html],
+            ))?;
+        let id = match inner.as_rule() {
+            Rule::ident1 => ID(inner.as_str()),
+            Rule::numeral => ID(inner.as_str()),
+            Rule::quote => {
+                let mut inner = inner.into_inner();
+                inner.next()
+                    .ok_or(ParseError::missing_pair(
+                            p.clone(),
+                            vec![Rule::quotemark],
+                    ))?;
+                let text =
+                inner.next()
+                    .ok_or(ParseError::missing_pair(
+                            p.clone(),
+                            vec![Rule::quote_escaped],
+                    ))?;
+                ID(text.as_str())
+            },
+            Rule::html => ID(inner.as_str()),
+            _ => Err(ParseError::expect_rule(
+                vec![Rule::ident1, Rule::numeral, Rule::quote, Rule::html],
+                p.as_rule(),
+            ))?,
+        };
+        Ok(id)
+    }
+}
+
+#[cfg(feature = "display")]
+impl Display for ID<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl Into<String> for ID<'_> {
+    fn into(self) -> String {
+        self.0.to_string()
+    }
 }

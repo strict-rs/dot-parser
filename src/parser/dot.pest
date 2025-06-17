@@ -1,14 +1,16 @@
 
-not_quote = { !("\"") ~ ANY }
-not_lt_gt = { !("<" | ">") ~ ANY }
+not_quote = _{ !("\"") ~ ANY }
+not_lt_gt = _{ !("<" | ">") ~ ANY }
+quote_escaped = { ( ("\\\"") | not_quote)* }
 
 keyword = _{"node" | "edge" | "graph" | "digraph" | "subgraph" | "strict" }
-ident1 = _{ !(keyword~WHITESPACE) ~ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
+ident1 = { !(keyword~WHITESPACE) ~ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
 numeral = _{ "-"? ~ ( ("." ~ ASCII_DIGIT+) | ( ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT*)? ) ) }
-quote = _{ "\"" ~ ( ("\\\"") | not_quote)* ~ "\"" }
+quotemark = {"\""}
+quote = { quotemark ~ quote_escaped ~ quotemark }
 html = _{ "<" ~ not_lt_gt+ ~ ">" }
 
-ident = @{ ident1 | numeral | quote | html }
+ident = ${ ident1 | numeral | quote | html }
 
 dotfile = { dotgraph+ }
 

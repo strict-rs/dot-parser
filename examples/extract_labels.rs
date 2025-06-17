@@ -15,10 +15,12 @@
 //  - edges: Vec<(Edge, Option<String>)> = [(A -> B, Some("Edge")), (B -> C, Some("Edge"))]
 
 use dot_parser::*;
+use dot_parser::ast::ID;
 
-fn extract_label(pair: (&str, &str)) -> Option<String> {
-    if let "label" = pair.0 {
-        Some(pair.1.to_string())
+fn extract_label<'a>(pair: (ID<'a>, ID<'a>)) -> Option<ID<'a>> {
+    let label: String = pair.0.into();
+    if "label" == &label {
+        Some(pair.1)
     } else {
         None
     }
