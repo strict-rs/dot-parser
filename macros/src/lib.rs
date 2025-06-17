@@ -2,7 +2,7 @@
 //! graph files at compile time.
 use std::convert::TryFrom;
 extern crate proc_macro;
-use dot_parser::ast::Graph;
+use dot_parser::ast::{Graph, ID};
 use litrs::StringLit;
 use quote::quote;
 
@@ -124,7 +124,7 @@ pub fn from_dot_string(input: proc_macro::TokenStream) -> proc_macro::TokenStrea
             let msg = format!("{}", f);
             return quote! { compile_error!(#msg)}.into();
         }
-        Ok(graph) => graph.filter_map(&|(s1, s2): (&str, &str)| Some((s1.to_string(), s2.to_string()))),
+        Ok(graph) => graph.filter_map(&|(s1, s2): (ID<'_>, ID<'_>)| Some((s1.into(), s2.into()))),
     };
 
     let output: proc_macro2::TokenStream = quote! { #graph };
