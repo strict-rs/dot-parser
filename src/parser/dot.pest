@@ -12,7 +12,7 @@ html = _{ "<" ~ not_lt_gt+ ~ ">" }
 
 ident = ${ ident1 | numeral | quote | html }
 
-dotfile = { dotgraph+ }
+dotfile = { dotgraph+ ~ &EOI }
 
 dotgraph = { strict? ~ (graph | digraph) ~ ident? ~ "{" ~ stmt_list ~ "}" }
 
