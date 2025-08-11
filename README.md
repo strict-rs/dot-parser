@@ -102,7 +102,7 @@ fn main() {
 ## Acknowledgement
 
 This crate was written by 
-[Martin Vassor](mailto:martin@vassor.org?subject=[dot-parser]), member of the [Veridis](https://team.inria.fr/veridis/) at [Université de Lorraine](https://www.univ-lorraine.fr/)/[LORIA](https://www.loria.fr/fr/) (formerly in the [Mobility Reading Group](https://mrg.cs.ox.ac.uk/) at the [University of Oxford](https://www.ox.ac.uk/), and at [Imperial College, London](https://www.imperial.ac.uk/)).
+[Martin Vassor](mailto:martin@vassor.org?subject=[dot-parser]), member of the [Veridis](https://team.inria.fr/veridis/) team at [Université de Lorraine](https://www.univ-lorraine.fr/)/[LORIA](https://www.loria.fr/fr/) (formerly in the [Mobility Reading Group](https://mrg.cs.ox.ac.uk/) at the [University of Oxford](https://www.ox.ac.uk/), and at [Imperial College, London](https://www.imperial.ac.uk/)).
 
 Initial development of this work (up to v0.1.3) was supported by EPSRC
 [EP/T006544/1](https://gow.epsrc.ukri.org/NGBOViewGrant.aspx?GrantRef=EP/T006544/1),
