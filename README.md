@@ -74,7 +74,7 @@ fn main() {
 }
 ```
 
-From version 0.5, this is no longer implemented. The implementation was not super flexible (it was implemented for a single version of petgraph). Instead, reading petgraph from dotfile will be implemented in petgraph directly.
+From version 0.5, this is no longer implemented. The implementation was not super flexible (it was implemented for a single version of petgraph). Instead, reading petgraph from dotfile is [implemented in petgraph directly](https://github.com/petgraph/petgraph/releases/tag/petgraph%40v0.8.2), since v0.8.2.
 
 ## Compile time import
 
